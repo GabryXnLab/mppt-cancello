@@ -108,15 +108,8 @@ jobs:
 
   immagine:
     needs: verifica
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-          - arch: x86_64
-            runner: ubuntu-latest
-    runs-on: ${{ matrix.runner }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     permissions:
       contents: read
@@ -127,34 +120,18 @@ jobs:
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Costruzione e push per architettura
+      - name: Costruzione e push (aarch64)
         run: |
-          docker build -f backend/Containerfile -t "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}" backend
+          docker build -f backend/Containerfile \
+            -t "$IMAGE:${GITHUB_SHA}" \
+            -t "$IMAGE:latest" \
+            backend
           # Prova minima: parte come utente non root e stampa l'uso.
-          out=$(docker run --rm "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}" --help 2>&1 || true)
+          out=$(docker run --rm "$IMAGE:${GITHUB_SHA}" --help 2>&1 || true)
           echo "$out"; grep -q '^uso: mpptd' <<<"$out"
-          [ "$(docker image inspect -f '{{.Config.User}}' "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}")" = 10001:10001 ]
-          docker push "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}"
-
-  manifest:
-    needs: immagine
-    # Solo da main: le immagini si pubblicano dal ramo principale.
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Accesso a ghcr (GITHUB_TOKEN)
-        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Immagine multi-architettura (tag sha e latest)
-        run: |
-          docker buildx imagetools create -t "$IMAGE:${GITHUB_SHA}" -t "$IMAGE:latest" \
-            "$IMAGE:${GITHUB_SHA}-aarch64" "$IMAGE:${GITHUB_SHA}-x86_64"
-          docker buildx imagetools inspect "$IMAGE:${GITHUB_SHA}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$(docker image inspect -f '{{.Config.User}}' "$IMAGE:${GITHUB_SHA}")" = 10001:10001 ]
+          docker push "$IMAGE:${GITHUB_SHA}"
+          docker push "$IMAGE:latest"
 
   frontend:
     needs: changes
@@ -196,7 +173,7 @@ jobs:
           docker push "$FRONTEND_IMAGE:latest"
 
   esito:
-    needs: [changes, verifica, immagine, manifest, frontend]
+    needs: [changes, verifica, immagine, frontend]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
