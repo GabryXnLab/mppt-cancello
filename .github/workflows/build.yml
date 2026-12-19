@@ -1,0 +1,118 @@
+name: Build
+
+# Verifica del backend e immagine multi-arch `ghcr.io/gabryxnlab/mppt-cancello` (backend/Containerfile).
+# Repo pubblico: tutti i job girano su runner GitHub-hosted (niente self-hosted, niente QEMU).
+run-name: Build · ${{ github.ref_name }}
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+    inputs:
+      max_workers:
+        description: 'Worker di cargo (auto = tutte le CPU disponibili sul runner GitHub).'
+        type: choice
+        options: [auto, '2', '4']
+        default: auto
+      clear_cache:
+        description: 'Per questo run niente risultati dalle cache di GitHub (non si cancellano)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/gabryxnlab/mppt-cancello
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: GabryXnLab/build-kit/setup@main
+        with:
+          runner: github
+          max_workers: ${{ inputs.max_workers || 'auto' }}
+          clear_cache: ${{ inputs.clear_cache || 'false' }}
+          rust: 'true'
+          cargo_target_key: mppt-cancello
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        if: ${{ inputs.clear_cache != true }}
+        with:
+          workspaces: backend
+      - run: backend/scripts/verifica.sh
+
+  immagine:
+    needs: verifica
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+          - arch: x86_64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Accesso a ghcr (GITHUB_TOKEN)
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Costruzione e push per architettura
+        run: |
+          docker build -f backend/Containerfile -t "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}" backend
+          # Prova minima: parte come utente non root e stampa l'uso.
+          out=$(docker run --rm "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}" --help 2>&1 || true)
+          echo "$out"; grep -q '^uso: mpptd' <<<"$out"
+          [ "$(docker image inspect -f '{{.Config.User}}' "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}")" = 10001:10001 ]
+          docker push "$IMAGE:${GITHUB_SHA}-${{ matrix.arch }}"
+
+  manifest:
+    needs: immagine
+    # Solo da main: le immagini si pubblicano dal ramo principale.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Accesso a ghcr (GITHUB_TOKEN)
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Immagine multi-architettura (tag sha e latest)
+        run: |
+          docker buildx imagetools create -t "$IMAGE:${GITHUB_SHA}" -t "$IMAGE:latest" \
+            "$IMAGE:${GITHUB_SHA}-aarch64" "$IMAGE:${GITHUB_SHA}-x86_64"
+          docker buildx imagetools inspect "$IMAGE:${GITHUB_SHA}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  esito:
+    needs: [verifica, immagine, manifest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: GabryXnLab/build-kit/notify@main
+        with:
+          bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic_id: '6'
+          status: ${{ (contains(needs.*.result, 'failure') && 'failure') || (contains(needs.*.result, 'cancelled') && 'cancelled') || 'success' }}
+          title: mppt-cancello immagine
+          run_inputs: ${{ toJSON(github.event.inputs) }}

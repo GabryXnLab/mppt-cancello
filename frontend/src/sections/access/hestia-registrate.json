@@ -1,0 +1,138 @@
+{
+  "_origine": "scripts/contratto-hestia.mjs --registra, Hestia usa e getta (d297976)",
+  "utente": {
+    "app_metadata": {
+      "provider": "email",
+      "providers": [
+        "email"
+      ],
+      "role": "admin"
+    },
+    "aud": "authenticated",
+    "banned_until": null,
+    "confirmed_at": "2026-12-13T20:58:15.593575+00:00",
+    "created_at": "2026-12-13T20:58:15.593575+00:00",
+    "deleted_at": null,
+    "email": "admin@banco.local",
+    "email_confirmed_at": "2026-12-13T20:58:15.593575+00:00",
+    "id": "01a27132-f8b1-777f-9046-494936cfb852",
+    "identities": [
+      {
+        "created_at": "2026-12-13T20:58:15.593575+00:00",
+        "email": "admin@banco.local",
+        "id": "01a27132-f8b1-777f-9046-494936cfb852",
+        "identity_data": {
+          "email": "admin@banco.local",
+          "email_verified": true,
+          "sub": "01a27132-f8b1-777f-9046-494936cfb852"
+        },
+        "identity_id": "01a27132-f8b6-7804-9626-6e0a70d8b00d",
+        "last_sign_in_at": null,
+        "provider": "email",
+        "updated_at": "2026-12-13T20:58:15.593575+00:00",
+        "user_id": "01a27132-f8b1-777f-9046-494936cfb852"
+      }
+    ],
+    "is_anonymous": false,
+    "last_sign_in_at": "2026-12-13T20:58:19.987689+00:00",
+    "new_email": null,
+    "phone": "",
+    "role": "authenticated",
+    "updated_at": "2026-12-13T20:58:23.759848+00:00",
+    "user_metadata": {}
+  },
+  "utente_provvisorio": {
+    "app_metadata": {
+      "provider": "email",
+      "providers": [
+        "email"
+      ]
+    },
+    "aud": "authenticated",
+    "banned_until": null,
+    "confirmed_at": "2026-12-13T20:58:26.203429+00:00",
+    "created_at": "2026-12-13T20:58:26.203429+00:00",
+    "deleted_at": null,
+    "email": "nuovo@banco.local",
+    "email_confirmed_at": "2026-12-13T20:58:26.203429+00:00",
+    "id": "01a27133-222b-71b1-8237-fe347eeaca62",
+    "identities": [
+      {
+        "created_at": "2026-12-13T20:58:26.203429+00:00",
+        "email": "nuovo@banco.local",
+        "id": "01a27133-222b-71b1-8237-fe347eeaca62",
+        "identity_data": {
+          "email": "nuovo@banco.local",
+          "email_verified": true,
+          "sub": "01a27133-222b-71b1-8237-fe347eeaca62"
+        },
+        "identity_id": "01a27133-223d-73c0-b234-705a7afdf247",
+        "last_sign_in_at": null,
+        "provider": "email",
+        "updated_at": "2026-12-13T20:58:26.203429+00:00",
+        "user_id": "01a27133-222b-71b1-8237-fe347eeaca62"
+      }
+    ],
+    "is_anonymous": false,
+    "last_sign_in_at": null,
+    "new_email": null,
+    "phone": "",
+    "role": "authenticated",
+    "updated_at": "2026-12-13T20:58:26.203429+00:00",
+    "user_metadata": {
+      "temporary_password": true
+    }
+  },
+  "utente_bloccato": {
+    "app_metadata": {
+      "provider": "email",
+      "providers": [
+        "email"
+      ]
+    },
+    "aud": "authenticated",
+    "banned_until": "infinity",
+    "confirmed_at": "2026-12-13T20:58:26.203429+00:00",
+    "created_at": "2026-12-13T20:58:26.203429+00:00",
+    "deleted_at": null,
+    "email": "nuovo@banco.local",
+    "email_confirmed_at": "2026-12-13T20:58:26.203429+00:00",
+    "id": "01a27133-222b-71b1-8237-fe347eeaca62",
+    "identities": [
+      {
+        "created_at": "2026-12-13T20:58:26.203429+00:00",
+        "email": "nuovo@banco.local",
+        "id": "01a27133-222b-71b1-8237-fe347eeaca62",
+        "identity_data": {
+          "email": "nuovo@banco.local",
+          "email_verified": true,
+          "sub": "01a27133-222b-71b1-8237-fe347eeaca62"
+        },
+        "identity_id": "01a27133-223d-73c0-b234-705a7afdf247",
+        "last_sign_in_at": null,
+        "provider": "email",
+        "updated_at": "2026-12-13T20:58:26.203429+00:00",
+        "user_id": "01a27133-222b-71b1-8237-fe347eeaca62"
+      }
+    ],
+    "is_anonymous": false,
+    "last_sign_in_at": null,
+    "new_email": null,
+    "phone": "",
+    "role": "authenticated",
+    "updated_at": "2026-12-13T20:58:26.354733+00:00",
+    "user_metadata": {
+      "temporary_password": true
+    }
+  },
+  "iscrizione_totp": {
+    "friendly_name": "Telefono · 2026-12-13 21:58:22",
+    "id": "01a27133-15e9-7ba0-ac39-1597734bf627",
+    "totp": {
+      "qr_code": "<svg>",
+      "secret": "<segreto>",
+      "uri": "otpauth://<uri>"
+    },
+    "type": "totp"
+  }
+}

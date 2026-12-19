@@ -1,0 +1,10 @@
+{
+  "http_port": 8042,
+  "mesh_port": 8142,
+  "mesh_addr": "127.0.0.1",
+  "register_code": "ESEMPIO-FINTO-NON-USARE",
+  "api_token": "mppt_ESEMPIO-FINTO-NON-USARE",
+  "ntfy_token": "",
+  "telegram_token": "",
+  "demo_port": 8143
+}

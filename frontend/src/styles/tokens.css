@@ -1,0 +1,63 @@
+:root {
+  /* Superfici e struttura monocromatica OLED */
+  --bg-void: #050506;
+  --bg-panel: #0B0C0F;
+  --bg-elevated: #12141A;
+  --bg-hover: #191C24;
+
+  --line-hair: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.2);
+
+  --ink-primary: #F6F7FA;
+  --ink-secondary: #9BA1AE;
+  --ink-muted: #606675;
+
+  /* Colori semantici: solo energia, stati, rischi */
+  --energy-solar: #FFB800;
+  --energy-solar-dim: rgba(255, 184, 0, 0.16);
+  --energy-absorb: #38BDF8;
+  --energy-absorb-dim: rgba(56, 189, 248, 0.16);
+  --energy-float: #34D399;
+  --energy-float-dim: rgba(52, 211, 153, 0.16);
+  --energy-night: #818CF8;
+  --energy-night-dim: rgba(129, 140, 248, 0.16);
+
+  --risk-caution: #F59E0B;
+  --risk-caution-dim: rgba(245, 158, 11, 0.16);
+  --risk-danger: #FB7185;
+  --risk-danger-dim: rgba(251, 113, 133, 0.16);
+  --risk-critical: #EF4444;
+  --risk-critical-dim: rgba(239, 68, 68, 0.18);
+
+  /* Tipografia */
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Spaziatura e raggi */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* Layout */
+  --topbar-h: 44px;
+  --dock-h: 62px;
+  --rail-w: 224px;
+
+  /* Z-index */
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-hub: 40;
+  --z-sheet: 60;
+  --z-toast: 80;
+
+  /* Easing */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

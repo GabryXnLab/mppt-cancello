@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["ampinvt", "mpptd"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

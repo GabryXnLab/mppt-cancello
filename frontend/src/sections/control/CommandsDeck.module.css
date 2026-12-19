@@ -1,0 +1,456 @@
+.deck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.sectionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.miniRefresh {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+.miniRefresh:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+/* Azioni a tempo be-77 */
+.timedPendingBox {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-panel);
+  border: 1px dashed var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.timedEmpty {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.timedList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.timedRow {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-left: 2px solid var(--energy-solar);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.timedTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.timedKey {
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+
+.timedCountdown {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--energy-solar);
+}
+
+.progressTrack {
+  position: relative;
+  height: 4px;
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  width: 100%;
+  background: var(--energy-solar);
+  transform-origin: left center;
+  transition: transform 250ms var(--ease-out);
+}
+
+.timedMeta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+/* Comandi tattili safe */
+.safeGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 720px) {
+  .safeGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.switchBox {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-top: 2px solid var(--energy-float);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.switchTop {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.switchHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.switchTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.switchCode {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.switchNote {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.liveChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-void);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  width: fit-content;
+}
+
+.tactileBtn {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tactileBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--ink-primary);
+}
+
+/* Consolle a due colonne per blocco carica e uscita DC */
+.guardedGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .guardedGrid {
+    grid-template-columns: 1.15fr 1fr;
+    align-items: stretch;
+  }
+}
+
+.dangerConsole {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-left: 3px solid var(--risk-danger);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.consoleHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.riskTag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: var(--radius-xs);
+}
+
+.timedNotice {
+  padding: 8px 12px;
+  background: var(--risk-danger-dim);
+  border-left: 2px solid var(--risk-danger);
+  font-size: 0.82rem;
+  color: var(--ink-primary);
+}
+
+.durationGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 500px) {
+  .durationGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.durBtn {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-void);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.durBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.durBtnActive {
+  border-color: var(--risk-danger);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.customDurRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.customDurInput {
+  min-height: 44px;
+  width: 92px;
+  padding: 0 10px;
+  background: var(--bg-void);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--ink-primary);
+  font-size: 0.92rem;
+}
+
+.dangerTrigger {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--risk-danger);
+  background: var(--risk-danger-dim);
+  color: var(--ink-primary);
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.dangerTrigger:hover:not(:disabled) {
+  background: rgba(251, 113, 133, 0.28);
+}
+
+/* Sicura meccanica permanente load_off + load_on */
+.loadStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.permanentLockCard {
+  position: relative;
+  background: var(--bg-panel);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.hazardStripe {
+  height: 6px;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--risk-critical),
+    var(--risk-critical) 8px,
+    #140709 8px,
+    #140709 16px
+  );
+  opacity: 0.9;
+}
+
+.lockPlate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--bg-void);
+  border: 1px dashed rgba(239, 68, 68, 0.55);
+  border-radius: var(--radius-xs);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  cursor: not-allowed;
+}
+
+.criticalCard {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-left: 3px solid var(--risk-critical);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.criticalTrigger {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--risk-critical);
+  background: var(--risk-critical-dim);
+  color: var(--ink-primary);
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+  font-size: 0.86rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.criticalTrigger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+/* Sincronizza orologio */
+.clockPanel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 760px) {
+  .clockPanel {
+    grid-template-columns: 1.4fr 1fr;
+    align-items: center;
+  }
+}
+
+.clockDriftBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3);
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+}
+
+.driftVal {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--risk-caution);
+}
+
+.disabledBlockBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px dashed var(--line-strong);
+  background: var(--bg-void);
+  border-radius: var(--radius-xs);
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: not-allowed;
+}
+
+.roleNote {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}

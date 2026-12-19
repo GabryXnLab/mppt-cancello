@@ -1,0 +1,296 @@
+# Modulo Iris del backend mppt-cancello (ARCHITETTURA §10). Validazione a freddo:
+#   iris-agent module plan --manifest deploy/iris-module.toml --params-file deploy/params.esempio.json
+# Il taglio dal collector (apply col `replaces`) è be-66 e vuole il sì del proprietario.
+# Immagine: digest dell'indice multi-arch pubblicato da build.yml per il commit 75fdbf9 (accesso recente da amr, tag `latest`).
+format = 1
+
+[module]
+id = "mppt-cancello"
+name = "MPPT cancello"
+version = "1"
+description = "Telemetria e controllo del regolatore MPPT del cancello (Elfin-EE11A, AMPINVT)"
+source = { kind = "file", path = "deploy/iris-module.toml" }
+
+# Segreti: solo qui, mai nel repo. `register_code` è MPPT_CODE (codice di registrazione dell'Elfin).
+[[param]]
+name = "register_code"
+type = "secret"
+required = true
+
+# Token macchina (ruolo operator, creato con `mpptd ctl`) che Iris presenta alle azioni del modulo.
+[[param]]
+name = "api_token"
+type = "secret"
+required = true
+
+[[param]]
+name = "ntfy_token"
+type = "secret"
+
+[[param]]
+name = "telegram_token"
+type = "secret"
+
+# Porta host dell'API sul loopback (registro porte: 8000-8099).
+[[param]]
+name = "http_port"
+type = "port"
+required = true
+
+# Indirizzo di mesh su cui esporre l'API (porta `mesh_port`, 8100-8199); 127.0.0.1 = non esposta in rete.
+[[param]]
+name = "mesh_addr"
+type = "string"
+default = "127.0.0.1"
+
+[[param]]
+name = "mesh_port"
+type = "port"
+required = true
+
+# Istanza demo per lo sviluppo della UI (be-82): `serve --demo`, simulatore in-process, token fisso operator, archivio
+# ricreato a ogni avvio nel suo volume; solo sulla mesh (`mesh_addr`), mai la 2502.
+[[param]]
+name = "demo_port"
+type = "port"
+required = true
+
+# Opzioni di `mpptd serve` passate come `MPPTD_*` (be-62b); vuoto = non impostata, vale il default di mpptd.
+[[param]]
+name = "tz"
+type = "string"
+default = "Europe/Rome"
+
+# Login Hestia: emittente e JWKS insieme, o nessuno dei due (solo token macchina).
+[[param]]
+name = "hestia_issuer"
+type = "string"
+default = ""
+
+[[param]]
+name = "jwks_url"
+type = "string"
+default = ""
+
+[[param]]
+name = "admin_sub"
+type = "string"
+default = ""
+
+# Da dove prende corrente l'Elfin: in produzione `load` (Q1, proprietario 2026-12-09; be-74 sul posto lo conferma).
+[[param]]
+name = "link_power"
+type = "choice"
+default = "unknown"
+validation = { choices = ["unknown", "battery", "load"] }
+
+[[param]]
+name = "allow_load_control"
+type = "bool"
+default = false
+
+[[param]]
+name = "ntfy_url"
+type = "string"
+default = ""
+
+[[param]]
+name = "ntfy_topic"
+type = "string"
+default = ""
+
+[[param]]
+name = "telegram_chat"
+type = "string"
+default = ""
+
+[[param]]
+name = "telegram_thread"
+type = "string"
+default = ""
+
+[[component]]
+id = "mpptd"
+kind = "container"
+image = "ghcr.io/gabryxnlab/mppt-cancello@sha256:26dc5aaa67a5486b32011afbc1ed3266383bf693f101906d98df0557768e900d"
+command = ["serve", "--http", "0.0.0.0:8080", "--elfin", "0.0.0.0:2502", "--db", "/data/mppt.sqlite"]
+replaces = "mppt-collector.service"
+ports = [
+  { name = "elfin", container = 2502, host = 2502, bind = "0.0.0.0" },
+  { name = "http", container = 8080, host = { param = "http_port" } },
+  { name = "http-mesh", container = 8080, host = { param = "mesh_port" }, bind = { param = "mesh_addr" } },
+]
+volumes = [{ name = "data", target = "/data", backup = true }]
+env = { MPPT_CODE = { param = "register_code" }, MPPT_NTFY_TOKEN = { param = "ntfy_token" }, MPPT_TELEGRAM_TOKEN = { param = "telegram_token" }, MPPTD_TZ = { param = "tz" }, MPPTD_HESTIA_ISSUER = { param = "hestia_issuer" }, MPPTD_JWKS_URL = { param = "jwks_url" }, MPPTD_ADMIN_SUB = { param = "admin_sub" }, MPPTD_LINK_POWER = { param = "link_power" }, MPPTD_ALLOW_LOAD_CONTROL = { param = "allow_load_control" }, MPPTD_NTFY_URL = { param = "ntfy_url" }, MPPTD_NTFY_TOPIC = { param = "ntfy_topic" }, MPPTD_TELEGRAM_CHAT = { param = "telegram_chat" }, MPPTD_TELEGRAM_THREAD = { param = "telegram_thread" } }
+readiness = { endpoint = "mpptd-health", timeout_s = 60 }
+
+[[component]]
+id = "mpptd-demo"
+kind = "container"
+image = "ghcr.io/gabryxnlab/mppt-cancello@sha256:26dc5aaa67a5486b32011afbc1ed3266383bf693f101906d98df0557768e900d"
+command = ["serve", "--demo", "--http", "0.0.0.0:8080", "--db", "/data/demo.sqlite"]
+ports = [{ name = "http", container = 8080, host = { param = "demo_port" }, bind = { param = "mesh_addr" } }]
+volumes = [{ name = "demo", target = "/data" }]
+
+# Sano = archivio scrivibile e listener in ascolto, anche con l'Elfin scollegato (il collegamento è una metrica).
+[[endpoint]]
+id = "mpptd-health"
+kind = "health"
+component = "mpptd"
+port = "http"
+path = "/health"
+interval_s = 30
+
+[[endpoint]]
+id = "mpptd-metrics"
+kind = "prometheus"
+component = "mpptd"
+port = "http"
+path = "/metrics"
+interval_s = 30
+
+[[metric]]
+id = "batt-volts"
+label = "Tensione batteria"
+unit = "V"
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_batt_volts"
+
+[[metric]]
+id = "pv-volts"
+label = "Tensione fotovoltaico"
+unit = "V"
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_pv_volts"
+
+[[metric]]
+id = "charge-amps"
+label = "Corrente di carica"
+unit = "A"
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_charge_amps"
+
+[[metric]]
+id = "power-watts"
+label = "Potenza"
+unit = "W"
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_power_watts"
+
+[[metric]]
+id = "energy-today-wh"
+label = "Energia di oggi"
+unit = "Wh"
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_energy_today_wh"
+
+[[metric]]
+id = "link-up"
+label = "Collegamento Elfin"
+unit = ""
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_link_up"
+
+[[metric]]
+id = "link-tls"
+label = "Collegamento cifrato"
+unit = ""
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_link_tls"
+
+[[metric]]
+id = "last-sample-age"
+label = "Età dell'ultima lettura"
+unit = "s"
+kind = "gauge"
+endpoint = "mpptd-metrics"
+selector = "mppt_last_sample_age_seconds"
+
+[[metric]]
+id = "link-bytes"
+label = "Byte sul collegamento"
+unit = "B"
+kind = "counter"
+endpoint = "mpptd-metrics"
+selector = "mppt_link_bytes_total"
+labels = ["dir"]
+
+[[metric]]
+id = "frames"
+label = "Frame per esito"
+unit = ""
+kind = "counter"
+endpoint = "mpptd-metrics"
+selector = "mppt_frames_total"
+labels = ["outcome"]
+
+[[metric]]
+id = "actions"
+label = "Azioni per esito"
+unit = ""
+kind = "counter"
+endpoint = "mpptd-metrics"
+selector = "mppt_actions_total"
+labels = ["outcome"]
+
+# Regole d'avviso di Iris sul modulo (be-67; esempi di Iris, richiesta 2026-12-08 §Risposte 4). La batteria bassa la
+# avvisano le regole predefinite di mpptd (soglie frazionarie: Iris vuole soglie intere).
+[[alert]]
+id = "mppt-giu"
+name = "MPPT cancello: servizio giù"
+series = "state{endpoint=mpptd-health}"
+threshold = 1
+severity = "critical"
+dwell_s = 120
+
+[[alert]]
+id = "mppt-lettura-vecchia"
+name = "MPPT cancello: ultima lettura oltre 5 min"
+series = "last-sample-age"
+op = "above"
+threshold = 300
+severity = "warning"
+dwell_s = 60
+
+[[alert]]
+id = "mppt-elfin-scollegato"
+name = "MPPT cancello: Elfin scollegato"
+series = "link-up"
+op = "below"
+threshold = 1
+dwell_s = 300
+
+# Azioni innocue, con il token macchina (operator) del modulo. Niente che comandi il regolatore: le azioni
+# pericolose restano nell'app, dove valgono ruoli e conferma. `refresh-settings` accoda una lettura B2 (solo lettura).
+[[action]]
+id = "refresh-settings"
+label = "Rileggi le impostazioni dal regolatore (sola lettura)"
+component = "mpptd"
+level = "L2"
+http = { port = "http", method = "POST", path = "/api/v1/settings/refresh", bearer = "api_token" }
+
+[[action]]
+id = "automation-pause"
+label = "Metti in pausa le regole automatiche (1 h)"
+component = "mpptd"
+level = "L3"
+http = { port = "http", method = "POST", path = "/api/v1/automation/pause", bearer = "api_token" }
+
+[[action]]
+id = "automation-resume"
+label = "Riprendi le regole automatiche"
+component = "mpptd"
+level = "L3"
+http = { port = "http", method = "POST", path = "/api/v1/automation/resume", bearer = "api_token" }
+
+# Il volume contiene /data/mppt.sqlite; la copia coerente notturna (VACUUM INTO /data/backup/mppt.sqlite) sta nello stesso volume.
+[[backup]]
+component = "mpptd"
+volumes = ["data"]

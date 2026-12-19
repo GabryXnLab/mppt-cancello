@@ -1,0 +1,79 @@
+.container {
+  min-height: 72dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.monolith {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pulseDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--energy-solar);
+  animation: pulseOpacity 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseOpacity {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.panel {
+  width: 100%;
+  max-width: 440px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.desc {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.btnPrimary,
+.btnSecondary {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-xs);
+  font-weight: 500;
+}
+
+.btnPrimary {
+  background: var(--ink-primary);
+  color: var(--bg-void);
+}
+
+.btnSecondary {
+  border: 1px solid var(--line-strong);
+}

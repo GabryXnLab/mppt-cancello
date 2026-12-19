@@ -1,0 +1,12 @@
+[Unit]
+Description=MPPT cancello: ricevitore dell'Elfin-EE11A (TCP 2502), lettura AMPINVT 0xB3
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/secrets/mppt-collector.env
+ExecStart=/usr/bin/python3 %h/repos/mppt-cancello/src/collector.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

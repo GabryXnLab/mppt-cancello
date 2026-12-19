@@ -1,0 +1,572 @@
+.bench {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-hair);
+  padding: var(--space-4) 0;
+}
+
+@media (min-width: 900px) {
+  .bench {
+    grid-template-columns: minmax(360px, 440px) 1fr;
+    gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+.rulerColumn {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rulerHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.liveReadout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.liveVolt {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.liveVoltStale {
+  color: var(--risk-caution);
+}
+
+.liveMargin {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.rulerStage {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  user-select: none;
+}
+
+.axisCol {
+  position: relative;
+  width: 56px;
+  flex-shrink: 0;
+}
+
+.tickRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.tickLabel {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.tickMarkMajor {
+  width: 10px;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.tickMarkMedium {
+  width: 6px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.tickMarkMinor {
+  width: 3px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.railCol {
+  position: relative;
+  width: 24px;
+  flex-shrink: 0;
+  background: var(--bg-void);
+  border-left: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-hair);
+}
+
+.zoneBand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.effRangeBar {
+  position: absolute;
+  left: 2px;
+  width: 4px;
+  border-radius: 2px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.effCapTag {
+  position: absolute;
+  left: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.railPinTick {
+  position: absolute;
+  left: 0;
+  right: -2px;
+  height: 2px;
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+
+.railPinDot {
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  border: 1.5px solid var(--bg-void);
+}
+
+.liveLine {
+  position: absolute;
+  left: -4px;
+  right: -8px;
+  height: 1px;
+  background: var(--ink-primary);
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.liveLineStale {
+  background: var(--risk-caution);
+}
+
+.liveLineTag {
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  border-radius: 2px;
+}
+
+.connectorsSvg {
+  width: 24px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.calloutsCol {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.calloutBtn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  min-height: 38px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line-hair);
+  border-left: 2px solid var(--pin-accent, var(--line-strong));
+  border-radius: var(--radius-xs);
+  text-align: left;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.calloutBtn:hover {
+  background: var(--bg-hover);
+  border-color: var(--line-strong);
+}
+
+.calloutSelected {
+  background: var(--bg-hover);
+  border-color: var(--pin-accent, var(--ink-primary));
+  border-left-width: 3px;
+  z-index: 5;
+}
+
+.calloutDirty {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.calloutLeft {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.calloutName {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calloutSub {
+  font-size: 0.64rem;
+  color: var(--ink-muted);
+}
+
+.calloutRight {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.calloutVolt {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.dirtyMark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--energy-solar);
+}
+
+.legendStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-hair);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* Pannello ispettore a destra / sotto */
+
+.inspectorColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.quickTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 560px) {
+  .quickTabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.quickTab {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-panel);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  text-align: left;
+}
+
+.quickTab:hover {
+  background: var(--bg-hover);
+}
+
+.quickTabActive {
+  background: var(--bg-elevated);
+  border-color: var(--tab-accent, var(--ink-primary));
+}
+
+.quickTabLabel {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.quickTabVal {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.vernierPanel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-top: 2px solid var(--sel-accent, var(--line-strong));
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.vernierTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.vernierTitle {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.vernierCode {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.badgesRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.riskBadge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border: 1px solid;
+  border-radius: var(--radius-xs);
+}
+
+.lockBadge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-secondary);
+  border-radius: var(--radius-xs);
+}
+
+.ignoredBanner {
+  padding: 8px 12px;
+  border-left: 2px solid var(--risk-caution);
+  background: var(--risk-caution-dim);
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+.interlockBanner {
+  padding: 8px 12px;
+  border-left: 2px solid var(--risk-critical);
+  background: var(--risk-critical-dim);
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+.readoutGrid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+}
+
+.monumentVolt {
+  font-size: clamp(1.9rem, 6vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--ink-primary);
+}
+
+.deltaMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 0.78rem;
+}
+
+.deltaPositive {
+  color: var(--energy-solar);
+}
+
+.deltaNeutral {
+  color: var(--ink-muted);
+}
+
+.controlsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stepRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stepBtn {
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--ink-primary);
+  display: grid;
+  place-items: center;
+}
+
+.stepBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--ink-primary);
+}
+
+.sliderWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rangeInput {
+  width: 100%;
+  accent-color: var(--sel-accent, var(--ink-primary));
+  height: 28px;
+  cursor: pointer;
+}
+
+.rangeLabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+}
+
+.directRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.directInputWrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-void);
+  border-radius: var(--radius-xs);
+  padding: 0 10px;
+  min-height: 44px;
+}
+
+.directInput {
+  width: 84px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink-primary);
+  font-size: 0.95rem;
+}
+
+.resetBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.resetBtn:hover:not(:disabled) {
+  color: var(--ink-primary);
+  background: var(--bg-hover);
+}
+
+.noteBlock {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-hair);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hintText {
+  margin: 0;
+}
+
+.readOnlyHint {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  padding: 8px 10px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-void);
+}

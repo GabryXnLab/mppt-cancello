@@ -1,0 +1,229 @@
+.console {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  position: relative;
+}
+
+.consolePaused {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.06) 0%, var(--bg-panel) 100%);
+}
+
+.consoleTop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (min-width: 820px) {
+  .consoleTop {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.statusBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ledActive {
+  background: var(--energy-float);
+}
+
+.ledPaused {
+  background: var(--risk-caution);
+}
+
+.statusTitle {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-primary);
+}
+
+.simBadge {
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-secondary);
+}
+
+.statusDesc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.timerReadout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  flex-shrink: 0;
+}
+
+.timerBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timerVal {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--risk-caution);
+}
+
+.timerSub {
+  font-size: 0.82rem;
+  color: var(--ink-primary);
+}
+
+.actionsRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line-hair);
+  padding-top: var(--space-3);
+}
+
+@media (min-width: 860px) {
+  .actionsRow {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.presetWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.presetGroup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 560px) {
+  .presetGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+.presetBtn {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-xs);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.presetBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--line-strong);
+}
+
+.presetBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.presetSub {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+}
+
+.resumeBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--energy-float);
+  background: var(--energy-float-dim);
+  color: var(--energy-float);
+  border-radius: var(--radius-xs);
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.resumeBtn:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.24);
+}
+
+.resumeBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.resumeBtnIdle {
+  border-color: var(--line-hair);
+  background: transparent;
+  color: var(--ink-secondary);
+}
+
+.footerNote {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.errorText {
+  font-size: 0.8rem;
+  color: var(--risk-critical);
+  background: var(--risk-critical-dim);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+}

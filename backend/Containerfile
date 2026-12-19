@@ -1,0 +1,27 @@
+# Immagine di mpptd (ARCHITETTURA §10): binario statico (musl), utente non root, volume /data.
+# Si costruisce nativamente per ogni architettura (aarch64 e x86_64): `docker build -f Containerfile backend`.
+FROM rust:1-alpine AS build
+RUN apk add --no-cache build-base
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY ampinvt ampinvt
+COPY mpptd mpptd
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p mpptd \
+ && strip -o /mpptd target/release/mpptd \
+ && mkdir /data \
+ && echo 'app:x:10001:10001::/data:/sbin/nologin' > /passwd \
+ && echo 'app:x:10001:' > /group
+
+FROM scratch
+COPY --from=build /passwd /etc/passwd
+COPY --from=build /group /etc/group
+COPY --from=build /mpptd /mpptd
+COPY --from=build --chown=10001:10001 /data /data
+USER 10001:10001
+VOLUME /data
+# elfin (2502 in produzione) e http si scelgono con --elfin / --http; db di default /data/mppt.sqlite.
+EXPOSE 2502
+ENTRYPOINT ["/mpptd"]
+CMD ["serve"]

@@ -1,0 +1,238 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--line-hair);
+  padding-bottom: var(--space-4);
+}
+
+@media (min-width: 760px) {
+  .header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+}
+
+.title {
+  margin: 4px 0 0;
+  font-size: clamp(1.25rem, 3.6vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.headerRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agePill {
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ageLabel {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.ageValue {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.ageWarn {
+  color: var(--risk-caution);
+}
+
+.refreshBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-xs);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--ink-primary);
+}
+
+/* Navigazione interna a 3 banchi */
+.bankNav {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .bankNav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.bankTab {
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-panel);
+  border-radius: var(--radius-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  color: var(--ink-secondary);
+}
+
+.bankTab:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.bankTabActive {
+  background: var(--bg-elevated);
+  border-color: var(--ink-primary);
+  border-top: 2px solid var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.bankTabTitle {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.bankTabMeta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.dirtyBadge {
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--energy-solar-dim);
+  border: 1px solid var(--energy-solar);
+  color: var(--energy-solar);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* Avvisi di stato e ruolo */
+.noticeStrip {
+  padding: 10px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-left: 2px solid var(--ink-secondary);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.noticeStale {
+  border-left-color: var(--risk-caution);
+  background: var(--risk-caution-dim);
+  color: var(--ink-primary);
+}
+
+.noticeInfo {
+  border-left-color: var(--energy-absorb);
+  color: var(--ink-primary);
+}
+
+.stateBox {
+  padding: var(--space-6) var(--space-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stateTitle {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.stateDesc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  max-width: 68ch;
+}
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.primaryBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--ink-primary);
+  color: var(--bg-void);
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+.secondaryBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+.staleDim {
+  opacity: 0.78;
+}
+
+.offlineGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px 14px;
+  padding: var(--space-3);
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+}
+
+.offlineCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+}

@@ -1,0 +1,1154 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* --- Testata Radar Incidenti --- */
+.radarHeader {
+  --radar-tone: var(--energy-float);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-top: 2px solid var(--radar-tone);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.radarHeaderStale {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.radarMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'scope action'
+    'info info';
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.radarScopeWrap {
+  grid-area: scope;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.radarActionWrap {
+  grid-area: action;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+.radarScope {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.radarSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.radarRingOuter {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.radarRingInner {
+  fill: none;
+  stroke: var(--line-hair);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.radarAxis {
+  stroke: var(--line-hair);
+  stroke-width: 1;
+}
+
+.radarSweep {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  animation: radarSpin 6.5s linear infinite;
+  will-change: transform;
+}
+
+.radarSweepFast {
+  animation-duration: 3.2s;
+}
+
+.radarBeam {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--radar-tone) 34%, transparent) 0deg,
+    color-mix(in srgb, var(--radar-tone) 8%, transparent) 42deg,
+    transparent 65deg,
+    transparent 360deg
+  );
+}
+
+.radarPulseRing {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--radar-tone);
+  pointer-events: none;
+  animation: radarRingPulse 2.4s var(--ease-out) infinite;
+  will-change: transform, opacity;
+}
+
+.radarCoreDot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--radar-tone);
+}
+
+.radarStateCode {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--radar-tone);
+  border: 1px solid color-mix(in srgb, var(--radar-tone) 45%, transparent);
+  background: color-mix(in srgb, var(--radar-tone) 10%, transparent);
+  padding: 4px 8px;
+}
+
+.radarInfo {
+  grid-area: info;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pageTitle {
+  margin: 4px 0 0;
+  font-size: clamp(1.2rem, 3.6vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.radarSub {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.refreshBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.spinGlyph {
+  display: inline-block;
+  animation: radarSpin 0.9s linear infinite;
+}
+
+.radarMetrics {
+  margin: var(--space-1) 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line-hair);
+  border-left: 1px solid var(--line-hair);
+}
+
+.metricCell {
+  padding: var(--space-2) var(--space-3);
+  border-right: 1px solid var(--line-hair);
+  border-bottom: 1px solid var(--line-hair);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.metricCell dt,
+.metricCell dd {
+  margin: 0;
+}
+
+.metricVal {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staleBanner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: var(--risk-caution-dim);
+  color: var(--risk-caution);
+  font-size: 0.8rem;
+}
+
+.staleDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--risk-caution);
+  flex-shrink: 0;
+}
+
+.inlineWarnBanner {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+}
+
+/* --- Griglia asimmetrica principale --- */
+.workspaceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.feedPanel,
+.channelsPanel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  min-width: 0;
+}
+
+.panelHead {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line-hair);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.panelTitle {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.countBadge {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  border: 1px solid var(--line-hair);
+  padding: 3px 8px;
+}
+
+/* --- Filtri Feed --- */
+.filterDeck {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line-hair);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--bg-void);
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.filterChip:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.filterChipActive {
+  background: var(--bg-elevated);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.chipCount {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.filterChipActive .chipCount {
+  color: var(--ink-secondary);
+}
+
+.prioDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* --- Stato calmo / errore / caricamento --- */
+.calmState,
+.stateBox {
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calmState {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.calmMarker {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+}
+
+.calmRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.calmDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--energy-float);
+}
+
+.calmText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calmTitle,
+.stateTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.calmDesc,
+.stateBody {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.calmActions {
+  margin-top: var(--space-2);
+}
+
+/* --- Skeleton --- */
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonRow {
+  display: flex;
+  border-bottom: 1px solid var(--line-hair);
+  animation: pulseOpacity 1.4s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.skeletonBar {
+  width: 4px;
+  background: var(--line-strong);
+  flex-shrink: 0;
+}
+
+.skeletonContent {
+  flex: 1;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeletonLineShort,
+.skeletonLineMed,
+.skeletonLineLong {
+  height: 12px;
+  background: var(--bg-elevated);
+}
+
+.skeletonLineShort {
+  width: 38%;
+}
+
+.skeletonLineMed {
+  width: 64%;
+}
+
+.skeletonLineLong {
+  width: 88%;
+}
+
+/* --- Lista righe incidenti con barra verticale di severità --- */
+.incidentList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.incidentItem {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line-hair);
+  background: var(--bg-panel);
+}
+
+.incidentItem:last-child {
+  border-bottom: 0;
+}
+
+.incidentResolved {
+  background: var(--bg-void);
+}
+
+.severityBar {
+  width: 4px;
+  flex-shrink: 0;
+}
+
+.incidentResolved .severityBar {
+  opacity: 0.45;
+}
+
+.incidentBody {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.incidentTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.badgeCluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stateBadge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+}
+
+.stateBadgeOpen {
+  border-width: 1px;
+}
+
+.stateBadgeAcked {
+  color: var(--energy-absorb);
+  border-color: rgba(56, 189, 248, 0.5);
+  background: var(--energy-absorb-dim);
+}
+
+.stateBadgeResolved {
+  color: var(--energy-float);
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.prioTag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.keyTag {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.idTag {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.incidentTitle {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.incidentResolved .incidentTitle {
+  color: var(--ink-secondary);
+}
+
+.incidentDesc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.incidentMetaGrid {
+  margin: var(--space-1) 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-hair);
+}
+
+.metaCell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metaCell dt,
+.metaCell dd {
+  margin: 0;
+}
+
+.metaVal {
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.metaSub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.suppressedHighlight {
+  font-size: 0.72rem;
+  color: var(--risk-caution);
+}
+
+.incidentFooter {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-hair);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ackBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.ackBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.ackDoneNote {
+  font-size: 0.78rem;
+  color: var(--energy-absorb);
+}
+
+.pendingFeatureNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+
+.pendingDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.inlineError {
+  font-size: 0.78rem;
+  color: var(--risk-critical);
+}
+
+/* --- Plancia Ping Canali --- */
+.pingBeacon {
+  --ping-tone: var(--ink-muted);
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pingWave {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--ping-tone);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.pingWaveLoop {
+  animation: radarRingPulse 1.5s var(--ease-out) infinite;
+}
+
+.pingWaveOnce {
+  animation: pingRippleOnce 1.2s var(--ease-out) 1 forwards;
+}
+
+.pingWaveDelay {
+  animation-delay: 0.35s;
+}
+
+.pingCore {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ping-tone);
+}
+
+.pingBox {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line-hair);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pingDesc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.pingBtn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-weight: 600;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pingBtn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--ink-primary);
+}
+
+.pingBtnDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--energy-absorb);
+}
+
+.roleHint {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.pingNoticeBox {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: var(--risk-caution-dim);
+  color: var(--risk-caution);
+  font-size: 0.8rem;
+}
+
+.pingErrorBox {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: var(--risk-critical-dim);
+  color: var(--risk-critical);
+  font-size: 0.8rem;
+}
+
+.pingResults {
+  border: 1px solid var(--line-hair);
+  background: var(--bg-void);
+}
+
+.pingSummaryRow {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line-hair);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pingTime {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.pingChannelList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pingChannelRow {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line-hair);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pingChannelRow:last-child {
+  border-bottom: 0;
+}
+
+.pingChannelTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pingChannelName {
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+.pingStatusBadge,
+.miniPingTag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+}
+
+.pingOk {
+  color: var(--energy-float);
+  border-color: rgba(52, 211, 153, 0.45);
+  background: var(--energy-float-dim);
+}
+
+.pingFail {
+  color: var(--risk-critical);
+  border-color: rgba(239, 68, 68, 0.45);
+  background: var(--risk-critical-dim);
+}
+
+.pingErrDetail {
+  font-size: 0.74rem;
+  color: var(--risk-danger);
+  background: var(--bg-panel);
+  border-left: 2px solid var(--risk-critical);
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+/* --- Configurazione Canali (be-79) --- */
+.channelsConfigBox {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.configHeadRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tagPending {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  border: 1px solid var(--line-hair);
+  padding: 1px 6px;
+}
+
+.channelCards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.channelConfigRow {
+  border: 1px solid var(--line-hair);
+  background: var(--bg-void);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.channelReadonly {
+  background: rgba(11, 12, 15, 0.7);
+}
+
+.channelConfigTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.channelNameLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.channelName {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.channelHint {
+  margin-top: 2px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.readonlyPill {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  border: 1px solid var(--line-hair);
+  padding: 3px 8px;
+  flex-shrink: 0;
+}
+
+.readonlyMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-hair);
+}
+
+.readonlyVal {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.switchBtn {
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.switchThumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.switchOn {
+  border-color: rgba(52, 211, 153, 0.55);
+  color: var(--energy-float);
+}
+
+.switchOn .switchThumb {
+  background: var(--energy-float);
+}
+
+.prioField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.selectWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line-hair);
+  background: var(--bg-panel);
+  padding: 0 10px;
+  min-height: 44px;
+}
+
+.prioSelect {
+  flex: 1;
+  min-height: 42px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.prioSelect option {
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+.saveBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.actionBtn,
+.secondaryBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.actionBtn {
+  background: var(--ink-primary);
+  color: var(--bg-void);
+}
+
+.secondaryBtn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+.savedHint {
+  font-size: 0.78rem;
+  color: var(--energy-float);
+}
+
+.configNote {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.predisposedWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pendingBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--line-strong);
+  background: var(--bg-void);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* --- Animazioni (solo transform / opacity) --- */
+@keyframes radarSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radarRingPulse {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes pingRippleOnce {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes pulseOpacity {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.noMotion .radarSweep,
+.noMotion .radarPulseRing,
+.noMotion .pingWave,
+.noMotion .skeletonRow,
+.noMotion .spinGlyph {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radarSweep,
+  .radarPulseRing,
+  .pingWave,
+  .skeletonRow,
+  .spinGlyph {
+    animation: none !important;
+  }
+}
+
+/* --- Responsive: Tablet & Desktop 1440px --- */
+@media (min-width: 640px) {
+  .radarMain {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'scope info action';
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  .radarScopeWrap {
+    flex-direction: column;
+    gap: 6px;
+    padding-right: var(--space-4);
+    border-right: 1px solid var(--line-hair);
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .radarScope {
+    width: 88px;
+    height: 88px;
+  }
+
+  .radarMetrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .incidentMetaGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .workspaceGrid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 0.9fr);
+    gap: var(--space-6);
+  }
+
+  .channelsPanel {
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--space-4));
+  }
+}

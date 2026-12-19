@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.ovpn
+*.pem
+*.key
+backend/target/
+.claude/.cache/
+.claude/worktrees/
+.claude/settings.local.json
+.claude/autopilota.stop

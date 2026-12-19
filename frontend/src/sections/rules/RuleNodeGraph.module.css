@@ -1,0 +1,345 @@
+.graph {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-left: 26px;
+}
+
+/* Binario verticale continuo che collega Trigger -> Condizioni -> Azioni -> Guardie */
+.graph::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.node {
+  position: relative;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.node::before {
+  content: '';
+  position: absolute;
+  left: -22px;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg-void);
+  border: 2px solid var(--line-strong);
+}
+
+.node::after {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 18px;
+  width: 12px;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.nodeTrigger::before {
+  border-color: var(--energy-solar);
+}
+
+.nodeCondition::before {
+  border-color: var(--energy-absorb);
+}
+
+.nodeAction::before {
+  border-color: var(--energy-float);
+}
+
+.nodeGuard::before {
+  border-color: var(--ink-secondary);
+}
+
+.nodeDashed {
+  border-style: dashed;
+  background: transparent;
+  padding: 8px 12px;
+}
+
+.nodeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nodeTitleWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nodeIndex {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.nodeTitle {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.modeTag {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-hair);
+  color: var(--ink-secondary);
+}
+
+.livePill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  color: var(--ink-primary);
+}
+
+.livePillStale {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: var(--risk-caution);
+}
+
+.livePillOk {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: var(--energy-float);
+}
+
+.livePillFalse {
+  color: var(--ink-muted);
+}
+
+.specGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .specGrid {
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  }
+}
+
+.specCell {
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.specVal {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow-wrap: break-word;
+}
+
+.phaseFlow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.phaseChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.phaseDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.arrowGlyph {
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.codeBox {
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--ink-primary);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.mutedNote {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  margin: 0;
+}
+
+.subList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.subRow {
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.subLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.subTag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  padding: 1px 5px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  flex-shrink: 0;
+}
+
+.subText {
+  font-size: 0.83rem;
+  color: var(--ink-primary);
+  word-break: break-word;
+}
+
+.actionCard {
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-left-width: 3px;
+  border-radius: var(--radius-xs);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.actionTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.actionTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.actionBody {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.permRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@media (min-width: 560px) {
+  .permRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.permItem {
+  background: var(--bg-void);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.permItemOn {
+  border-color: rgba(251, 113, 133, 0.5);
+  color: var(--risk-danger);
+}
+
+.permItemCritical {
+  border-color: rgba(239, 68, 68, 0.65);
+  color: var(--risk-critical);
+}
+
+.permVal {
+  font-weight: 600;
+}
+
+.warnList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.warnItem {
+  font-size: 0.76rem;
+  color: var(--risk-caution);
+  background: var(--risk-caution-dim);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-xs);
+  padding: 6px 9px;
+}
