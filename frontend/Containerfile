@@ -1,0 +1,3 @@
+# Immagine statica minima per distribuire frontend/dist via GHCR (pull-based deploy).
+FROM scratch
+COPY dist/ /dist/
