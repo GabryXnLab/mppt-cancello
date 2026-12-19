@@ -153,7 +153,13 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - name: Installa, testa e compila front-end
         working-directory: frontend
+        env:
+          VITE_HESTIA_ANON_KEY: ${{ secrets.VITE_HESTIA_ANON_KEY }}
         run: |
+          if [[ "${GITHUB_REF}" == "refs/heads/main" && -z "${VITE_HESTIA_ANON_KEY:-}" ]]; then
+            echo "::error::VITE_HESTIA_ANON_KEY non è impostata nei segreti del repository"
+            exit 1
+          fi
           pnpm install --frozen-lockfile
           pnpm test
           pnpm build
