@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-label="MPPT Cancello — Telemetria e controllo solare sotto controllo, ovunque">
+  <defs>
+    <clipPath id="card-dark">
+      <rect width="1280" height="380" rx="28"/>
+    </clipPath>
+    <radialGradient id="glow-solar-dark" cx="166" cy="190" r="245" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB800" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#FFB800" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-right-dark" cx="1160" cy="190" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.14"/>
+      <stop offset="55%" stop-color="#FFB800" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#050506" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#card-dark)">
+    <!-- Base OLED monolith surface -->
+    <rect width="1280" height="380" fill="#050506"/>
+    <rect width="1280" height="380" fill="url(#glow-solar-dark)"/>
+    <rect width="1280" height="380" fill="url(#glow-right-dark)"/>
+
+    <!-- Recessed right panel (technical monolith split) -->
+    <rect x="920" y="0" width="360" height="380" fill="#0B0C0F"/>
+    <line x1="920" y1="0" x2="920" y2="380" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+
+    <!-- Subtle hairline grid on right panel -->
+    <g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1">
+      <line x1="980" y1="0" x2="980" y2="380"/>
+      <line x1="1040" y1="0" x2="1040" y2="380"/>
+      <line x1="1100" y1="0" x2="1100" y2="380"/>
+      <line x1="1160" y1="0" x2="1160" y2="380"/>
+      <line x1="1220" y1="0" x2="1220" y2="380"/>
+      <line x1="920" y1="76" x2="1280" y2="76"/>
+      <line x1="920" y1="152" x2="1280" y2="152"/>
+      <line x1="920" y1="228" x2="1280" y2="228"/>
+      <line x1="920" y1="304" x2="1280" y2="304"/>
+    </g>
+
+    <!-- Geometric solar arcs and photovoltaic energy lines -->
+    <g fill="none" stroke-linecap="round">
+      <!-- Outer calibration rings centered at (1145, 220) -->
+      <circle cx="1145" cy="220" r="215" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="1"/>
+      <circle cx="1145" cy="220" r="168" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="4 8"/>
+      <circle cx="1145" cy="220" r="120" stroke="#FFB800" stroke-opacity="0.24" stroke-width="1.5"/>
+
+      <!-- Main solar input arc (amber) -->
+      <path d="M 968 220 A 177 177 0 0 1 1248 76" stroke="#FFB800" stroke-width="5" stroke-opacity="0.92"/>
+      <!-- Secondary photovoltaic arc (amber soft) -->
+      <path d="M 1018 220 A 127 127 0 0 1 1205 107" stroke="#FFB800" stroke-width="2" stroke-opacity="0.48"/>
+
+      <!-- Float / healthy charge arc (emerald) -->
+      <path d="M 1042 292 A 126 126 0 0 0 1252 252" stroke="#34D399" stroke-width="4" stroke-opacity="0.9"/>
+      <path d="M 1012 315 A 164 164 0 0 0 1268 272" stroke="#34D399" stroke-width="1.5" stroke-opacity="0.42" stroke-dasharray="6 6"/>
+
+      <!-- Diagonal energy flow lines -->
+      <line x1="948" y1="322" x2="1145" y2="220" stroke="#FFB800" stroke-opacity="0.28" stroke-width="1.5"/>
+      <line x1="965" y1="358" x2="1145" y2="220" stroke="#34D399" stroke-opacity="0.28" stroke-width="1.5"/>
+      <line x1="1145" y1="220" x2="1272" y2="108" stroke="#FFB800" stroke-opacity="0.25" stroke-width="1.5"/>
+      <line x1="1145" y1="220" x2="1276" y2="220" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+
+    <!-- Calibration nodes & solar core -->
+    <circle cx="1145" cy="220" r="34" fill="#050506" stroke="#FFB800" stroke-opacity="0.45" stroke-width="1.5"/>
+    <circle cx="1145" cy="220" r="14" fill="#FFB800" fill-opacity="0.95"/>
+    <circle cx="1145" cy="220" r="6" fill="#050506"/>
+    <circle cx="1248" cy="76" r="5" fill="#FFB800"/>
+    <circle cx="968" cy="220" r="4" fill="#FFB800" fill-opacity="0.8"/>
+    <circle cx="1252" cy="252" r="5" fill="#34D399"/>
+    <circle cx="1042" cy="292" r="4" fill="#34D399" fill-opacity="0.85"/>
+
+    <!-- Minimal crosshair registration marks -->
+    <g stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1">
+      <line x1="36" y1="32" x2="48" y2="32"/><line x1="42" y1="26" x2="42" y2="38"/>
+      <line x1="890" y1="32" x2="902" y2="32"/><line x1="896" y1="26" x2="896" y2="38"/>
+      <line x1="36" y1="348" x2="48" y2="348"/><line x1="42" y1="342" x2="42" y2="354"/>
+    </g>
+
+    <!-- Subtle energy bar accent along bottom -->
+    <rect x="920" y="376" width="220" height="4" fill="#FFB800" fill-opacity="0.9"/>
+    <rect x="1140" y="376" width="140" height="4" fill="#34D399" fill-opacity="0.9"/>
+
+    <!-- App vector icon (from frontend/public/icons/icon.svg) -->
+    <g transform="translate(68, 92) scale(0.191)">
+      <rect x="51" y="51" width="922" height="922" rx="205" ry="205" fill="#0B0C0F" stroke="#262933" stroke-width="14"/>
+      <g fill="#F6F7FA" stroke="none" transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)">
+        <path d="M4795 8519 c-962 -98 -1834 -592 -2412 -1367 -330 -442 -559 -991 -637 -1532 -18 -126 -36 -337 -36 -431 l0 -69 208 0 208 0 12 178 c19 286 58 486 144 752 259 800 879 1478 1658 1814 591 255 1234 312 1860 165 1085 -255 1946 -1104 2220 -2190 46 -181 69 -335 82 -536 l12 -183 210 0 209 0 -6 153 c-35 833 -387 1641 -975 2235 -544 550 -1194 877 -1972 993 -155 24 -628 34 -785 18z"/>
+        <path d="M4058 5118 l-3 -423 -212 -3 -213 -2 -2 -533 -3 -532 -212 -3 -213 -2 0 -955 0 -955 1920 0 1920 0 0 955 0 955 -212 2 -213 3 -3 532 -2 533 -213 2 -212 3 -3 423 -2 422 -210 0 -210 0 0 -1170 0 -1170 430 0 430 0 -2 -532 -3 -533 -1495 0 -1495 0 -3 533 -2 532 430 0 430 0 0 1170 0 1170 -210 0 -210 0 -2 -422z"/>
+      </g>
+      <g fill="#FFB800" stroke="none" transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)">
+        <path d="M4982 7345 c-131 -29 -269 -115 -355 -220 -259 -320 -159 -783 210 -973 l73 -37 0 -1457 0 -1458 210 0 210 0 0 1458 0 1457 78 39 c112 57 225 172 281 286 69 140 85 262 55 408 -70 346 -417 572 -762 497z m265 -371 c57 -27 113 -87 138 -147 17 -42 20 -162 4 -204 -42 -113 -153 -186 -278 -184 -223 3 -352 253 -228 438 82 122 231 162 364 97z"/>
+      </g>
+      <g fill="#34D399" stroke="none" transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)">
+        <path d="M4060 2665 l0 -175 1060 0 1060 0 0 175 0 175 -1060 0 -1060 0 0 -175z"/>
+      </g>
+    </g>
+
+    <!-- Wordmark, tagline, subtitle & pills -->
+    <g font-family="'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+      <text x="292" y="158" font-size="74" font-weight="800" letter-spacing="-2.4" fill="#F6F7FA">MPPT Cancello<tspan fill="#FFB800">.</tspan></text>
+      <text x="294" y="212" font-size="26" font-weight="600" fill="#F6F7FA" opacity="0.92">Energia solare sotto controllo, ovunque.</text>
+      <text x="294" y="248" font-size="19.5" font-weight="400" fill="#9BA1AE">Telemetria live, storico, automazioni e comandi sicuri per AP60C su RS485.</text>
+
+      <!-- Pills -->
+      <g transform="translate(294, 286)" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+        <rect x="0" y="0" width="142" height="38" rx="19" fill="#FFB800"/>
+        <text x="71" y="24" text-anchor="middle" font-size="14.5" font-weight="700" fill="#050506">Rust + PWA</text>
+
+        <rect x="154" y="0" width="148" height="38" rx="19" fill="#0B0C0F" stroke="#2A2E3A" stroke-width="1.5"/>
+        <text x="228" y="24" text-anchor="middle" font-size="14.5" font-weight="600" fill="#F6F7FA">RS485 / TCP</text>
+
+        <rect x="314" y="0" width="146" height="38" rx="19" fill="#0B0C0F" stroke="#2A2E3A" stroke-width="1.5"/>
+        <text x="387" y="24" text-anchor="middle" font-size="14.5" font-weight="600" fill="#34D399">Open Source</text>
+      </g>
+    </g>
+  </g>
+
+  <rect x="1" y="1" width="1278" height="378" rx="27" fill="none" stroke="#23252E" stroke-width="2"/>
+</svg>
