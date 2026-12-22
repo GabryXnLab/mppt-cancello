@@ -3,7 +3,7 @@
 Workspace Rust: `ampinvt` (protocollo, puro) e `mpptd` (servizio). Contratto: `../handoff/backend/ARCHITETTURA.md`.
 
 ## Comandi
-- `scripts/verifica.sh`: fmt, clippy `-D warnings`, test del workspace. Rifiuta di partire con `MPPT_REGISTER` nell'ambiente.
+- `scripts/verifica.sh`: fmt, clippy `-D warnings`, test del workspace (`tachys prova` se installato, altrimenti `cargo test`), schema; `--full` esegue tutti i test senza cache. Rifiuta di partire con `MPPT_REGISTER` nell'ambiente.
 - `cargo test -p ampinvt frame` (un modulo), `cargo run -p mpptd -- <sottocomando>`.
 
 ## Modalità demo (fase UI)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Verifica del workspace: fmt, clippy -D warnings, test e deriva dello schema. Mai contro il regolatore vero.
-# Uso: verifica.sh [schema]  (`schema` = solo il controllo di deriva di schema/openapi.json e schema/api.d.ts)
+# Uso: verifica.sh [--full|schema]  (`schema` = solo il controllo di deriva di schema/openapi.json e schema/api.d.ts)
+# Test: `tachys prova` dove c'è (riusa gli esiti), `--full` li esegue tutti senza cache; la CI non ha tachys e usa cargo.
 set -euo pipefail
 [ -z "${MPPT_REGISTER:-}" ] || { echo "✗ MPPT_REGISTER è nell'ambiente: toglilo (i test non toccano il regolatore vero)"; exit 1; }
 cd "$(dirname "$0")/.."
@@ -19,13 +20,23 @@ schema() {
   echo "✓ schema: ok"
 }
 
+prove() {
+  if [ "$1" = --full ] && cargo nextest --version >/dev/null 2>&1; then
+    cargo nextest run --workspace
+  elif [ -z "$1" ] && command -v tachys >/dev/null; then
+    tachys prova
+  else
+    cargo test --workspace
+  fi
+}
+
 case "${1:-}" in
   schema) schema ;;
-  "")
+  ""|--full)
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace
+    prove "${1:-}"
     schema
     echo "✓ verifica: ok" ;;
-  *) echo "uso: verifica.sh [schema]"; exit 64 ;;
+  *) echo "uso: verifica.sh [--full|schema]"; exit 64 ;;
 esac
