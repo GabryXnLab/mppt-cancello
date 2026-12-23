@@ -74,11 +74,15 @@ fn certificate_is_generated_once_and_reused() {
     let first = std::fs::read(dir.join(CERT_FILE)).unwrap();
     server_config(&dir).unwrap();
     assert_eq!(first, std::fs::read(dir.join(CERT_FILE)).unwrap());
-    use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::metadata(dir.join(KEY_FILE))
-        .unwrap()
-        .permissions()
-        .mode();
-    assert_eq!(mode & 0o077, 0);
+    // Solo Unix: Windows non ha i bit di permesso, la chiave segue l'ACL della cartella.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(dir.join(KEY_FILE))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o077, 0);
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

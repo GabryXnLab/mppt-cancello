@@ -18,7 +18,8 @@ fn provider() -> Arc<CryptoProvider> {
     Arc::new(ring::default_provider())
 }
 
-/// Carica il certificato da `dir`; se manca (o è illeggibile) ne genera uno nuovo e lo salva (chiave 0600).
+/// Carica il certificato da `dir`; se manca (o è illeggibile) ne genera uno nuovo e lo salva
+/// (chiave 0600 su Unix; su Windows eredita i permessi della cartella).
 pub fn server_config(dir: &Path) -> Result<Arc<ServerConfig>, String> {
     let (cert, key) = match (
         std::fs::read(dir.join(CERT_FILE)),
@@ -52,13 +53,11 @@ fn generate(dir: &Path) -> Result<(Vec<u8>, Vec<u8>), String> {
 
 fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+    opts.open(path)
         .and_then(|mut f| f.write_all(bytes))
         .map_err(|e| format!("{}: {e}", path.display()))
 }
