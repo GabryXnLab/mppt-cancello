@@ -1,0 +1,14 @@
+# Configurazione di tachys (prova dei test in locale; la CI non la usa).
+[selezione]
+# File che nessun test legge: cambiarli non fa provare nulla. `/` iniziale = relativo alla radice git.
+# Non ignorare `/docs/protocollo-ampinvt.md`: i test di `ampinvt` lo includono con `include_str!`.
+ignora = [
+  "/frontend/**",
+  "/deploy/**",
+  "/src/**",
+  "/docs/diagnostica-*.md",
+  "/README.md",
+  "/CLAUDE.md",
+  "/comandi.md",
+  "CLAUDE.md",
+]
