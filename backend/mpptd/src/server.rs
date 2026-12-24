@@ -17,10 +17,15 @@ use hyper::service::{service_fn, Service};
 use hyper::Request;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
+use socket2::SockRef;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{watch, Semaphore};
 use tokio::time::{sleep, Sleep};
+
+/// Buffer d'invio per connessione: il kernel segnala spazio solo quando se ne libera circa un terzo, quindi con quelli
+/// automatici (MB) un client lento ma vivo sembrerebbe fermo.
+const SEND_BUFFER: usize = 128 << 10;
 
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -29,7 +34,7 @@ pub struct Limits {
     pub header: Duration,
     /// Tempo totale (non fra un pezzo e l'altro, sennò basta un byte ogni tanto) per mandare il corpo.
     pub body: Duration,
-    /// Tempo senza che il client ritiri nemmeno un byte della risposta: senza, chi chiede e non legge tiene il posto
+    /// Tempo con la risposta ferma (buffer pieni e il client non ritira): senza, chi chiede e non legge tiene il posto
     /// per sempre.
     pub write: Duration,
     /// Connessioni contemporanee: oltre, le nuove aspettano nella coda del sistema.
@@ -219,6 +224,9 @@ async fn connection(
             })
         }))
     });
+    if let Err(e) = SockRef::from(&stream).set_send_buffer_size(SEND_BUFFER) {
+        eprintln!("http buffer d'invio: {e}");
+    }
     let stream = WriteDeadline {
         inner: stream,
         limit: limits.write,

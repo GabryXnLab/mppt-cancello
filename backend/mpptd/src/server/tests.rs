@@ -149,10 +149,14 @@ async fn risposta_mai_letta_libera_il_posto() {
 /// Guardia: una risposta grande letta piano, ma letta, arriva intera anche oltre la scadenza.
 #[tokio::test]
 async fn risposta_letta_piano_arriva_intera() {
-    let (addr, _stop, _server) = start(limits(LONG, LONG, 1)).await;
+    let (addr, _stop, _server) = start(Limits {
+        write: Duration::from_secs(1),
+        ..limits(LONG, LONG, 1)
+    })
+    .await;
     let req = b"GET /big HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
     let mut s = send(addr, req).await;
-    let mut buf = vec![0; 4 << 20];
+    let mut buf = vec![0; 256 << 10];
     let mut got = 0;
     let begin = tokio::time::Instant::now();
     loop {
@@ -161,12 +165,12 @@ async fn risposta_letta_piano_arriva_intera() {
             break;
         }
         got += n;
-        if begin.elapsed() < SHORT * 3 {
-            sleep(SHORT / 6).await;
+        if begin.elapsed() < Duration::from_millis(2500) {
+            sleep(Duration::from_millis(100)).await;
         }
     }
     assert!(got > BIG, "{got}");
-    assert!(begin.elapsed() > SHORT * 2);
+    assert!(begin.elapsed() > Duration::from_secs(2));
 }
 
 /// Un byte ogni tanto: senza scadenza totale il gestore aspetterebbe per sempre.
