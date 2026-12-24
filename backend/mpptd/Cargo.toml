@@ -18,6 +18,8 @@ axum = { version = "0.8", default-features = false, features = ["tokio", "http1"
 futures-core = "0.3"
 base64 = "0.22.1"
 getrandom = "0.3.4"
+hyper = { version = "1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["server", "service", "tokio"] }
 jiff = { version = "1.0.3", features = ["tzdb-bundle-always"] }
 p256 = { version = "0.13.2", default-features = false, features = ["ecdsa", "std"] }
 rcgen = { version = "0.13.2", default-features = false, features = ["crypto", "ring"] }
