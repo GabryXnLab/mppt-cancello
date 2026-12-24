@@ -216,3 +216,49 @@ fn malformed_requests_get_no_answer() {
     other[7] = checksum(&other[..7]);
     assert!(sim.respond(&other).is_silent()); // altro indirizzo
 }
+
+/// Il codec lascia passare qualunque dato: un orario con byte non decimali è `EE 03`, non un parametro salvato.
+#[test]
+fn slot_write_with_non_digit_bytes_is_rejected() {
+    let mut sim = SimRegulator::new();
+    let before = sim.settings().slots[0];
+    for data in [0x0000_1A00, 0x000C_0000, u32::MAX] {
+        assert_eq!(
+            write(&mut sim, 0x2D, WriteData::U32(data)),
+            Response::Error {
+                reason: crate::frame::ErrorReason::OutOfRange,
+                cmd: WRITE_CMD,
+                code: 0x2D
+            },
+            "{data:#010x}"
+        );
+    }
+    assert_eq!(sim.settings().slots[0], before);
+}
+
+#[test]
+fn charge_voltage_below_the_battery_floor_does_not_panic() {
+    let mut sim = SimRegulator::new();
+    write(&mut sim, 0x21, WriteData::U16(0));
+    sim.advance(10);
+    assert_eq!(
+        decode_b3(&read(&mut sim, ReadKind::B3)).unwrap().batt_cv,
+        1100
+    );
+}
+
+/// Ogni scrittura con dati estremi ha una risposta e lascia il simulatore leggibile.
+#[test]
+fn extreme_writes_on_every_code_never_panic() {
+    let mut sim = SimRegulator::new();
+    for code in 0..=u8::MAX {
+        for data in [0, 1, 0x0909_0909, u32::MAX] {
+            let mut f = [1, WRITE_CMD, code, 0, 0, 0, 0, 0];
+            f[3..7].copy_from_slice(&data.to_be_bytes());
+            f[7] = checksum(&f[..7]);
+            assert!(!sim.respond(&f).is_silent(), "{code:#04x} {data:#x}");
+            sim.advance(1);
+            decode_b2(&read(&mut sim, ReadKind::B2)).unwrap();
+        }
+    }
+}
