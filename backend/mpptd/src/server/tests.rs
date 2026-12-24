@@ -190,5 +190,8 @@ async fn spegnimento_ordinato() {
     read_until(&mut s, "200 OK").await;
     stop.send(()).unwrap();
     closed(&mut s).await;
-    timeout(PATIENCE, server).await.expect("non finisce").unwrap();
+    timeout(PATIENCE, server)
+        .await
+        .expect("non finisce")
+        .unwrap();
 }

@@ -198,9 +198,13 @@ pub async fn run(cfg: Config) -> Result<(), String> {
     } else {
         println!("listening http={ha} elfin={ea}");
     }
-    let res = axum::serve(http, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await;
+    crate::server::serve(
+        http,
+        app,
+        crate::server::Limits::default(),
+        shutdown_signal(),
+    )
+    .await;
     l.abort();
     if let Some(d) = d {
         d.abort();
@@ -210,5 +214,5 @@ pub async fn run(cfg: Config) -> Result<(), String> {
     t.abort();
     r.abort();
     m.abort();
-    res.map_err(|e| e.to_string())
+    Ok(())
 }
