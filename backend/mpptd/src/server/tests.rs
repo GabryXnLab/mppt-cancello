@@ -23,6 +23,8 @@ use super::{serve, Limits};
 const PATIENCE: Duration = Duration::from_secs(5);
 const SHORT: Duration = Duration::from_millis(300);
 const LONG: Duration = Duration::from_secs(60);
+/// Ben oltre i buffer del socket su loopback.
+const BIG: usize = 64 << 20;
 const GET_OK: &[u8] = b"GET /ok HTTP/1.1\r\nHost: x\r\n\r\n";
 
 struct Rx(mpsc::Receiver<Result<Event, Infallible>>);
@@ -57,6 +59,7 @@ async fn start(limits: Limits) -> (SocketAddr, oneshot::Sender<()>, JoinHandle<(
                 body
             }),
         )
+        .route("/big", get(|| async { vec![b'x'; BIG] }))
         .route("/events", get(events));
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
@@ -71,6 +74,7 @@ fn limits(header: Duration, body: Duration, connections: usize) -> Limits {
     Limits {
         header,
         body,
+        write: SHORT,
         connections,
     }
 }
@@ -131,6 +135,38 @@ async fn oltre_il_tetto_di_connessioni_si_aspetta_un_posto() {
     );
     drop(first);
     read_until(&mut third, "200 OK").await;
+}
+
+/// Chi chiede e non ritira la risposta non tiene il posto per sempre.
+#[tokio::test]
+async fn risposta_mai_letta_libera_il_posto() {
+    let (addr, _stop, _server) = start(limits(LONG, LONG, 1)).await;
+    let _mute = send(addr, b"GET /big HTTP/1.1\r\nHost: x\r\n\r\n").await;
+    let mut next = send(addr, GET_OK).await;
+    read_until(&mut next, "200 OK").await;
+}
+
+/// Guardia: una risposta grande letta piano, ma letta, arriva intera anche oltre la scadenza.
+#[tokio::test]
+async fn risposta_letta_piano_arriva_intera() {
+    let (addr, _stop, _server) = start(limits(LONG, LONG, 1)).await;
+    let req = b"GET /big HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
+    let mut s = send(addr, req).await;
+    let mut buf = vec![0; 4 << 20];
+    let mut got = 0;
+    let begin = tokio::time::Instant::now();
+    loop {
+        let n = timeout(PATIENCE, s.read(&mut buf)).await.unwrap().unwrap();
+        if n == 0 {
+            break;
+        }
+        got += n;
+        if begin.elapsed() < SHORT * 3 {
+            sleep(SHORT / 6).await;
+        }
+    }
+    assert!(got > BIG, "{got}");
+    assert!(begin.elapsed() > SHORT * 2);
 }
 
 /// Un byte ogni tanto: senza scadenza totale il gestore aspetterebbe per sempre.
