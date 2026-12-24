@@ -337,3 +337,18 @@ async fn disconnect_event_resolves_on_reconnect() {
     assert!(e.round(&obs, &conn, &env, NOW + 60).await.is_empty());
     assert_eq!(rig.tx(), 0);
 }
+
+#[tokio::test]
+async fn rules_pause_never_shortens_an_existing_pause() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    rig.store
+        .lock()
+        .unwrap()
+        .kv_set(PAUSED_UNTIL, &PAUSE_FOREVER.to_string())
+        .unwrap();
+    let p = rule(r#"[{"type": "pause", "duration_s": 300}]"#, "{}");
+    assert!(act(&p, Decision::Fire, &rig.env(&s), NOW).await[0].ok);
+    let until = rig.store.lock().unwrap().kv_get(PAUSED_UNTIL).unwrap();
+    assert_eq!(until, Some(PAUSE_FOREVER.to_string()));
+}

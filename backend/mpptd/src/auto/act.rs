@@ -207,12 +207,16 @@ async fn one(rule: &Rule, a: &RuleAction, env: &Env<'_>, now: i64) -> Done {
             notifier_call(env, "notify", move |n| n.send(&notice)).await
         }
         RuleAction::Pause { duration_s } => {
-            let until = now + duration_s;
-            let r = env
-                .store
-                .lock()
-                .expect("archivio avvelenato")
-                .kv_set(PAUSED_UNTIL, &until.to_string());
+            let store = env.store.lock().expect("archivio avvelenato");
+            // Mai più corta di quella in corso (anche senza scadenza, messa da un admin).
+            let until = store
+                .kv_get(PAUSED_UNTIL)
+                .ok()
+                .flatten()
+                .and_then(|v| v.parse::<i64>().ok())
+                .map_or(now + duration_s, |u| u.max(now + duration_s));
+            let r = store.kv_set(PAUSED_UNTIL, &until.to_string());
+            drop(store);
             match r {
                 Ok(()) => done(
                     "pause",
