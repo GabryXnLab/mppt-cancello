@@ -288,3 +288,27 @@ fn with_value_round_trips_every_param() {
     assert_eq!(current_value("slot2_on", &n), current_value("slot2_on", &s));
     assert_eq!(with_value("charge_voltage", 1460, &s).charge_cv, 1460);
 }
+
+#[test]
+fn extreme_codes_and_values_are_errors() {
+    let (s, l) = (current(), Limits::default());
+    for code in 0..=u8::MAX {
+        for v in [i64::MIN, -1, i64::MAX] {
+            assert!(validate_code(code, v, &s, &l).is_err(), "{code:#04x} {v}");
+        }
+    }
+}
+
+/// Fascia illeggibile nel frame: si vede fuori protocollo e non si può riscrivere.
+#[test]
+fn unreadable_slot_cannot_be_written_back() {
+    let mut f = hex(B2);
+    f[39] = 26;
+    f[63] = crate::frame::checksum(&f[..63]);
+    let s = decode_b2(&f).unwrap();
+    let v = current_value("slot1_on", &s).unwrap();
+    assert!(matches!(
+        validate("slot1_on", v, &s, &Limits::default()),
+        Err(ValidationError::OutOfProtocol { .. })
+    ));
+}

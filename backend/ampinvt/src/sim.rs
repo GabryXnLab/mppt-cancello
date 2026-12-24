@@ -148,7 +148,8 @@ impl SimRegulator {
             let (ch, ld) = (self.charge_ca(), self.load_ca());
             // 2 cV per Ah netto: una batteria di circa 100 Ah.
             self.batt_cv = (self.batt_cv + (ch - ld) / 100.0 * dt as f64 / 3600.0 * 2.0)
-                .clamp(1100.0, f64::from(s.charge_cv));
+                // Una D0 grezza può portare la carica sotto 11 V: `clamp` non accetta max < min.
+                .clamp(1100.0, f64::from(s.charge_cv).max(1100.0));
             let wh = ch / 100.0 * self.batt_cv / 100.0 * dt as f64 / 3600.0;
             self.total_wh += wh;
             self.today_wh += wh;
@@ -227,6 +228,9 @@ impl SimRegulator {
         let w = usize::from(p.width);
         let data = &req[3..7];
         let raw = &data[4 - w..];
+        if p.kind == Kind::Hhmm && raw.iter().any(|d| *d > 9) {
+            return Err(Self::error_frame(3, req[1], code));
+        }
         let value: i64 = if p.kind == Kind::Hhmm {
             i64::from(raw[0]) * 1000
                 + i64::from(raw[1]) * 100

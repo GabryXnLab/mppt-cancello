@@ -195,3 +195,74 @@ fn clear_drops_partial_frame() {
     let echo = Request::Command(Action::SilenceBuzzer).encode();
     assert_eq!(only_frame(r.push(&echo)), Response::Echo(echo));
 }
+
+/// I soli frame emessi da una sequenza di pezzi.
+fn frames<'a>(chunks: impl IntoIterator<Item = &'a [u8]>) -> Vec<Response> {
+    let mut r = FrameReader::new();
+    chunks
+        .into_iter()
+        .flat_map(|c| r.push(c))
+        .filter_map(|e| match e {
+            Event::Frame(f) => Some(f),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn any_split_point_gives_the_same_frame() {
+    for (s, kind) in [(B3, ReadKind::B3), (B2, ReadKind::B2), (B1, ReadKind::B1)] {
+        let b = hex(s);
+        let want = vec![Response::Read(kind, b.clone())];
+        for at in 0..=b.len() {
+            assert_eq!(frames([&b[..at], &b[at..]]), want, "{kind:?} {at}");
+        }
+        assert_eq!(frames(b.chunks(1)), want);
+    }
+}
+
+#[test]
+fn truncated_frame_never_reads_and_the_next_one_survives() {
+    let good = hex(B3);
+    for n in 1..good.len() {
+        let data = [&good[..n], &good, &good].concat();
+        let want = Response::Read(ReadKind::B3, good.clone());
+        assert_eq!(frames([&data[..]]), vec![want.clone(), want], "{n}");
+    }
+}
+
+#[test]
+fn corrupting_any_byte_never_yields_a_different_frame() {
+    let good = hex(B3);
+    let want = Response::Read(ReadKind::B3, good.clone());
+    for at in 0..good.len() {
+        for flip in [0x01, 0x02, 0x80, 0xFF] {
+            let mut data = good.clone();
+            data[at] ^= flip;
+            // Tre frame buoni: bastano anche se il byte corrotto annuncia un B1 da 93 byte.
+            for _ in 0..3 {
+                data.extend(&good);
+            }
+            let seen = frames([&data[..]]);
+            assert_eq!(seen, vec![want.clone(); 3], "byte {at} ^ {flip:#x}");
+        }
+    }
+}
+
+/// Limite noto: un falso inizio più lungo trattiene la risposta finché non arrivano altri byte
+/// (il bus pulisce il lettore a ogni richiesta, quindi costa al più un timeout).
+#[test]
+fn false_longer_start_delays_but_does_not_lose_the_frame() {
+    let good = hex(B3);
+    let want = Response::Read(ReadKind::B3, good.clone());
+    let mut r = FrameReader::new();
+    assert_eq!(r.push(&[1, 0xB1]), vec![]);
+    assert_eq!(r.push(&good), vec![]);
+    let later = [&good[..], &good].concat();
+    let seen: Vec<_> = r
+        .push(&later)
+        .into_iter()
+        .filter(|e| matches!(e, Event::Frame(_)))
+        .collect();
+    assert_eq!(seen, vec![Event::Frame(want); 3]);
+}

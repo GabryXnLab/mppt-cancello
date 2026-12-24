@@ -1,4 +1,5 @@
 use super::*;
+use crate::frame::checksum;
 
 fn hex(s: &str) -> Vec<u8> {
     s.split_whitespace()
@@ -115,4 +116,46 @@ fn b1_unmapped_lists_only_unread_bytes() {
     );
     // Byte 7 del frame di esempio: `01`.
     assert_eq!(u[1], (7, 1));
+}
+
+/// Checksum giusto ma byte di fascia che non sono cifre: niente panico e niente orario plausibile.
+#[test]
+fn slot_bytes_that_are_not_digits_never_yield_a_plausible_time() {
+    for bad in [[26, 0, 0, 0], [0, 12, 0, 0], [0xFF; 4]] {
+        let mut f = hex(B2);
+        f[39..43].copy_from_slice(&bad);
+        f[63] = checksum(&f[..63]);
+        let s = decode_b2(&f).unwrap();
+        assert_eq!(s.slots[0].hour, u8::MAX, "{bad:?}");
+        assert_eq!(s.charge_cv, 1450);
+    }
+    let mut f = hex(B1);
+    f[80..84].copy_from_slice(&[0, 0, 200, 0]);
+    f[92] = checksum(&f[..92]);
+    let t = decode_b1(&f).unwrap().settings.slots[3];
+    assert_eq!((t.hour, t.minute), (0, u8::MAX));
+}
+
+/// Valori fuori scala (tutti i bit a 1) passano grezzi, senza conversioni né panico.
+#[test]
+fn extreme_measures_are_returned_raw() {
+    let mut f = vec![0xFF; 37];
+    f[..3].copy_from_slice(&[1, 0xB3, 1]);
+    f[36] = checksum(&f[..36]);
+    let r = decode_b3(&f).unwrap();
+    assert_eq!(
+        (r.pv_dv, r.temp_int_dc, r.total_wh),
+        (u16::MAX, -1, u32::MAX)
+    );
+}
+
+#[test]
+fn any_length_but_the_exact_one_is_rejected() {
+    let long = [hex(B1), hex(B1)].concat();
+    for n in (0..=long.len()).filter(|n| *n != 93) {
+        assert!(matches!(
+            decode_b1(&long[..n]),
+            Err(DecodeError::Length { .. })
+        ));
+    }
 }
