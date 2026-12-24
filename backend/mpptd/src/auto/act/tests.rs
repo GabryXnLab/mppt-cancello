@@ -337,3 +337,42 @@ async fn disconnect_event_resolves_on_reconnect() {
     assert!(e.round(&obs, &conn, &env, NOW + 60).await.is_empty());
     assert_eq!(rig.tx(), 0);
 }
+
+#[tokio::test]
+async fn rules_oscillating_command_is_bounded_by_the_daily_budget() {
+    // Senza `reset` né cooldown e con la batteria che balla sulla soglia: il bilancio delle automazioni ferma a 3.
+    let rig = Rig::new();
+    let s = rig.settings();
+    let r = Rule::parse(&format!(
+        r#"{{"id": "balla", "trigger": {{"type": "threshold", "series": "batt_v", "op": "<", "value": 12.0}},
+            "actions": {BACKLIGHT}, "permissions": {{"may_command": true}}}}"#
+    ))
+    .unwrap();
+    let mut st = crate::auto::rules::RuleState::default();
+    let mut ok = 0;
+    for i in 0..20 {
+        let o = Obs {
+            realtime: Some(ampinvt::decode::Realtime {
+                alarms: ampinvt::decode::Alarms(0),
+                charge: ampinvt::decode::ChargeBits(0),
+                outputs: ampinvt::decode::OutputBits(0),
+                pv_dv: 0,
+                batt_cv: if i % 2 == 0 { 1190 } else { 1210 },
+                charge_ca: 0,
+                temp_int_dc: 200,
+                temp_batt_dc: 150,
+                today_wh: 0,
+                total_wh: 0,
+            }),
+            sample_ts: Some(NOW + i),
+        };
+        let (d, next) = crate::auto::rules::decide(&r, &o, &st, NOW + i, &rig.tz, &[], false);
+        st = next;
+        ok += act(&r, d, &rig.env(&s), NOW + i)
+            .await
+            .iter()
+            .filter(|x| x.ok)
+            .count();
+    }
+    assert_eq!(ok, 3);
+}
