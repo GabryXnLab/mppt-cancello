@@ -164,36 +164,147 @@ async fn timed_link_down_alerts_repeatedly_then_reverts() {
     assert_eq!((t.state.as_str(), t.attempts), ("reverted", 3));
 }
 
-#[tokio::test]
-async fn timed_only_applied_or_unverified_steps_are_armed() {
-    let sim: Sim = Arc::default();
-    let bus = bus_to(&sim);
-    let store = mem_store();
-    sim.lock().unwrap().inject(ampinvt::sim::Fault::Silence);
+/// Scrive un parametro direttamente nel simulatore.
+fn set_output_mode(sim: &Sim, mode: u8) {
+    use ampinvt::frame::{Write, WriteData};
+    let w = Write::new(0x0C, WriteData::U8(mode)).unwrap();
+    sim.lock().unwrap().respond(&Request::Write(w).encode());
+}
+
+fn load_is_on(sim: &Sim) -> bool {
+    let f = sim
+        .lock()
+        .unwrap()
+        .respond(&Request::Read(ampinvt::frame::ReadKind::B3).encode())
+        .bytes();
+    let rt = ampinvt::decode::decode_b3(&f).unwrap();
+    rt.outputs.dc_output_on()
+}
+
+/// Il simulatore riceve ed esegue, ma la risposta non arriva mai; con `close` cade anche il collegamento.
+fn deaf_bus(sim: &Sim, close: bool) -> BusHandle {
+    let (a, mut b) = duplex(4096);
+    let sim = sim.clone();
+    tokio::spawn(async move {
+        let mut req = [0u8; 8];
+        while b.read_exact(&mut req).await.is_ok() {
+            sim.lock().unwrap().respond(&req);
+            if close {
+                return;
+            }
+        }
+    });
+    spawn(
+        a,
+        BusConfig {
+            gap: Duration::from_millis(1),
+            response_timeout: Duration::from_millis(150),
+            silent_after: 3,
+            ring: 256,
+        },
+    )
+    .0
+}
+
+/// Invia `key` a tempo per `d` secondi a `NOW` e passa per `arm`, come fanno API e regole.
+async fn send_timed(
+    sim: &Sim,
+    bus: &BusHandle,
+    store: &SharedStore,
+    key: &str,
+    d: i64,
+) -> (StepState, Vec<i64>) {
     let s = sim.lock().unwrap().settings();
-    let l = Limits::default();
     let p = plan(
         &[Ask::Command {
-            key: "block_charge".into(),
-            duration_s: Some(60),
+            key: key.into(),
+            duration_s: Some(d),
         }],
         &Ctx {
             settings: &s,
-            limits: &l,
+            limits: &Limits::default(),
             actor: "a",
             now: NOW,
         },
     )
     .unwrap();
     let run = Runner {
-        bus: &bus,
-        store: &store,
+        bus,
+        store,
         poller: None,
         origin: "api",
     };
     let rep = execute(&p, &run, || NOW).await;
-    assert_eq!(rep.state, StepState::Failed);
-    assert!(arm(&store, &p, &rep, NOW).is_empty());
+    (rep.state, arm(store, &p, &rep, NOW))
+}
+
+/// Il difetto: carico spento davvero, risposta persa (silenzio o collegamento caduto), nessun ritorno.
+#[tokio::test]
+async fn timed_a_reply_lost_after_the_send_keeps_the_return() {
+    for close in [false, true] {
+        let sim: Sim = Arc::default();
+        set_output_mode(&sim, 4);
+        let store = mem_store();
+        let deaf = deaf_bus(&sim, close);
+        let (state, ids) = send_timed(&sim, &deaf, &store, "load_off", 60).await;
+        assert_eq!(state, StepState::Failed, "l'esito resta onesto");
+        assert!(!load_is_on(&sim), "il regolatore ha eseguito");
+        assert_eq!(ids.len(), 1, "close={close}: il ritorno si è perso");
+
+        let bus = bus_to(&sim);
+        assert!(tick(&store, Some(&bus), NOW + 59).await.is_empty());
+        assert!(!load_is_on(&sim), "la durata chiesta vale");
+        assert!(tick(&store, Some(&bus), NOW + 60).await.is_empty());
+        assert!(load_is_on(&sim), "carico rimesso alla scadenza");
+        let t = store.lock().unwrap().timed(ids[0]).unwrap();
+        assert_eq!(t.state, "reverted");
+    }
+}
+
+/// Senza eco il comando nuovo può non essere partito: il ritorno di quello vecchio resta alla sua scadenza.
+#[tokio::test]
+async fn timed_a_lost_reply_does_not_replace_the_older_return() {
+    let sim: Sim = Arc::default();
+    let store = mem_store();
+    let first = block_for(&sim, &bus_to(&sim), &store, 300).await;
+    let deaf = deaf_bus(&sim, false);
+    let (_, ids) = send_timed(&sim, &deaf, &store, "block_charge", 1800).await;
+    let armed: Vec<i64> = {
+        let st = store.lock().unwrap();
+        st.armed_timed().unwrap().iter().map(|t| t.id).collect()
+    };
+    assert_eq!(armed, [first, ids[0]]);
+    assert!(tick(&store, Some(&bus_to(&sim)), NOW + 300)
+        .await
+        .is_empty());
+    assert!(!blocked(&sim));
+}
+
+/// Il regolatore rifiuta il ritorno (`EE 01`): se il carico è già acceso è finita, altrimenti si avvisa e si ritenta.
+#[tokio::test]
+async fn timed_a_refused_return_ends_only_if_the_state_is_already_safe() {
+    let sim: Sim = Arc::default();
+    let bus = bus_to(&sim);
+    let store = mem_store();
+    // Uscita non in modalità remota: `load_off` rifiutato, ma il rifiuto si perde.
+    let deaf = deaf_bus(&sim, false);
+    let (_, ids) = send_timed(&sim, &deaf, &store, "load_off", 60).await;
+    assert!(load_is_on(&sim));
+    assert!(
+        tick(&store, Some(&bus), NOW + 60).await.is_empty(),
+        "niente avvisi ogni minuto per sempre"
+    );
+    let t = store.lock().unwrap().timed(ids[0]).unwrap();
+    assert_eq!(t.state, "reverted", "{}", t.detail);
+
+    set_output_mode(&sim, 4);
+    let (_, ids) = send_timed(&sim, &bus, &store, "load_off", 60).await;
+    set_output_mode(&sim, 1);
+    assert!(!load_is_on(&sim));
+    let alerts = tick(&store, Some(&bus), NOW + 60).await;
+    assert_eq!(alerts.len(), 1, "carico ancora spento: avviso");
+    let t = store.lock().unwrap().timed(ids[0]).unwrap();
+    assert_eq!((t.state.as_str(), t.attempts), ("armed", 1));
 }
 
 #[tokio::test]
@@ -343,33 +454,40 @@ async fn timed_a_restart_between_send_and_arm_keeps_the_return() {
     assert!(!blocked(&sim), "il ritorno non si è perso");
 }
 
+/// Nessun ritorno solo quando è certo che il regolatore non ha eseguito: rifiuto (`EE`) o invio mai partito.
 #[tokio::test]
 async fn timed_a_command_not_executed_leaves_no_row() {
     let sim: Sim = Arc::default();
     let bus = bus_to(&sim);
     let store = mem_store();
-    sim.lock().unwrap().inject(ampinvt::sim::Fault::Silence);
-    let settings = sim.lock().unwrap().settings();
-    let p = plan(
-        &[Ask::Command {
-            key: "block_charge".into(),
-            duration_s: Some(60),
-        }],
-        &Ctx {
-            settings: &settings,
-            limits: &Limits::default(),
-            actor: "a",
-            now: NOW,
+    let (state, ids) = send_timed(&sim, &bus, &store, "load_off", 60).await;
+    assert_eq!((state, ids), (StepState::Rejected, vec![]));
+
+    // Bus occupato oltre la scadenza dell'invio: il comando in coda non parte.
+    let (a, _held) = duplex(4096);
+    let busy = spawn(
+        a,
+        BusConfig {
+            gap: Duration::from_millis(1),
+            response_timeout: crate::control::execute::STEP_VALID_FOR + Duration::from_secs(5),
+            silent_after: 3,
+            ring: 16,
         },
     )
-    .unwrap();
-    let run = Runner {
-        bus: &bus,
-        store: &store,
-        poller: None,
-        origin: "api",
-    };
-    execute(&p, &run, || NOW).await;
+    .0;
+    tokio::time::pause();
+    let b = busy.clone();
+    tokio::spawn(async move {
+        let read = Request::Read(ampinvt::frame::ReadKind::B3);
+        let long = Duration::from_secs(60);
+        let _ = b
+            .request(read, crate::link::bus::Priority::Control, long)
+            .await;
+    });
+    tokio::task::yield_now().await;
+    let (state, ids) = send_timed(&sim, &busy, &store, "block_charge", 60).await;
+    assert_eq!((state, ids), (StepState::Failed, vec![]));
+
     let st = store.lock().unwrap();
     st.recover_sending().unwrap();
     assert!(st.timed_list(10).unwrap().is_empty());

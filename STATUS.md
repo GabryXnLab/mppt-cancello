@@ -20,7 +20,9 @@ Prova del lotto: `cd backend && scripts/verifica.sh` (fmt, clippy `-D warnings`,
 - **Build**: `backend/tachys.toml` e `verifica.sh` usano `tachys prova` in locale (la CI usa cargo).
 
 ## Rimasto a metà / noto, non corretto
-- **Il più serio**: se l'eco di `load_off`/`block_charge` si perde senza riavvio (timeout, collegamento chiuso dopo l'invio), il regolatore può aver eseguito ma nessun ritorno è armato: il carico può restare spento. Il test `timed_only_applied_or_unverified_steps_are_armed` fissa questo comportamento, quindi cambiarlo è una decisione. Proposta: armare anche sugli esiti sconosciuti (il ritorno è idempotente).
+- **Risposta persa dopo l'invio (corretto SOLO nel ramo `fix/ritorno-a-tempo`, non nel lotto)**: se la risposta a `load_off`/`block_charge` si perde (silenzio, collegamento caduto) il ritorno a tempo resta armato alla durata chiesta; si scarta solo su rifiuto `EE` o invio mai partito. L'esito mostrato resta `failed`, ma il conto alla rovescia compare fra le azioni a tempo. Un ritorno rifiutato si rilegge: se lo stato è già quello sicuro è chiuso, altrimenti avviso ogni 60 s.
+  **Da sapere per il proprietario**: due test fissavano il comportamento vecchio e sono cambiati di proposito: `timed_only_applied_or_unverified_steps_are_armed` (sostituito da `timed_a_reply_lost_after_the_send_keeps_the_return` e altri due) e `timed_a_command_not_executed_leaves_no_row` (ora prova un rifiuto e un invio mai partito, non il silenzio, dal quale non si può sapere se il comando è stato eseguito).
+  Resta: senza eco il ritorno di un comando precedente non viene sostituito, quindi il carico può riaccendersi prima della nuova durata.
 - Una macro non riserva in anticipo le scritture dei passi futuri (può fermarsi a metà); pausa e bilancio delle automazioni si controllano solo all'avvio della macro.
 - `POST /automation/pause` con durata (operator) sovrascrive la pausa senza scadenza; `resume` da operator è voluto.
 - Un'azione a tempo sostituita risulta `returned` in `/timed` col motivo in `detail`; per pochi secondi `/timed` mostra `armed` un comando ancora in volo.
@@ -31,7 +33,7 @@ Prova del lotto: `cd backend && scripts/verifica.sh` (fmt, clippy `-D warnings`,
 
 ## Da fare dal proprietario
 - Nessun firmware da toccare. Dopo il rilascio automatico, prova fisica a mano (mai fatta dagli agenti): un `load_off`/`load_on` a tempo dall'app con ritorno atteso, una macro, e un riavvio del servizio a metà di un'azione a tempo (il ritorno deve ripartire).
-- Decidere sul punto «eco persa» sopra.
+- Decidere se pubblicare `integrazione/2026-12-24` da solo o `fix/ritorno-a-tempo` (che lo contiene).
 - Provare su Windows vero (PC `bonini-net`) con `~/.claude/skills/ottimizza-claude/kit/prova-windows.sh <worktree> -- --manifest-path backend/Cargo.toml`: ora anche `mpptd`.
 - `scripts/prova.sh demo` richiede `ss` (iproute2): non girato nei test del ramo eco-perse.
 

@@ -82,6 +82,8 @@ struct Sent {
     rx: Option<Vec<u8>>,
     observed: Option<i64>,
     detail: String,
+    /// Il regolatore può aver eseguito: vero anche quando la risposta si è persa dopo l'invio.
+    may_have_run: bool,
 }
 
 /// Esegue il piano (già controllato da `guard` e da `Plan::still_valid`). `now` dà i secondi unix a ogni passo.
@@ -124,6 +126,7 @@ pub(super) async fn one(
             rx: None,
             observed: None,
             detail: "non inviato: il piano si è fermato a un passo precedente".into(),
+            may_have_run: false,
         }
     } else if check_expiry && now() >= plan.expires {
         Sent {
@@ -131,6 +134,7 @@ pub(super) async fn one(
             rx: None,
             observed: None,
             detail: "piano scaduto: non inviato".into(),
+            may_have_run: false,
         }
     } else if let Some(detail) = refused {
         Sent {
@@ -138,6 +142,7 @@ pub(super) async fn one(
             rx: None,
             observed: None,
             detail,
+            may_have_run: false,
         }
     } else {
         // Il ritorno si scrive prima di inviare: se non si può, il comando non parte.
@@ -151,10 +156,12 @@ pub(super) async fn one(
                 rx: None,
                 observed: None,
                 detail: format!("ritorno a tempo non salvato: non inviato ({e})"),
+                may_have_run: false,
             },
         }
     };
-    if !matches!(sent.state, StepState::Applied | StepState::Unverified) {
+    // Con l'esito sconosciuto il ritorno resta: perderlo può lasciare il carico spento, farlo di troppo è innocuo.
+    if !sent.may_have_run {
         if let Some(id) = timed_id.take() {
             timed::discard(run.store, id);
         }
@@ -177,27 +184,30 @@ async fn run_step(step: &Step, run: &Runner<'_>, now: &impl Fn() -> i64) -> Sent
         .request(step.request, Priority::Control, STEP_VALID_FOR)
         .await;
     let rx = rx_after(run.bus, &step.frame);
-    let fail = |detail: String, rx: Option<Vec<u8>>| Sent {
+    let fail = |detail: String, rx: Option<Vec<u8>>, may_have_run: bool| Sent {
         state: StepState::Failed,
         rx,
         observed: None,
         detail,
+        may_have_run,
     };
     let echo = match res {
-        Err(BusError::Expired) => return fail("scaduto sul bus: non inviato".into(), rx),
+        Err(BusError::Expired) => return fail("scaduto sul bus: non inviato".into(), rx, false),
         Err(BusError::Timeout) => {
             return fail(
                 "nessuna risposta: esito sconosciuto, non si ritenta".into(),
                 rx,
+                true,
             )
         }
-        Err(BusError::Closed) => return fail("collegamento chiuso".into(), rx),
+        Err(BusError::Closed) => return fail("collegamento chiuso".into(), rx, true),
         Ok(Response::Error { reason, .. }) => {
             return Sent {
                 state: StepState::Rejected,
                 rx,
                 observed: None,
                 detail: format!("rifiutato dal regolatore: {}", reason_text(reason)),
+                may_have_run: false,
             }
         }
         Ok(Response::Echo(e)) => e,
@@ -207,9 +217,10 @@ async fn run_step(step: &Step, run: &Runner<'_>, now: &impl Fn() -> i64) -> Sent
                 rx,
                 observed: None,
                 detail: "frame grezzo: risposta di lettura".into(),
+                may_have_run: true,
             }
         }
-        Ok(Response::Read(..)) => return fail("risposta inattesa (lettura)".into(), rx),
+        Ok(Response::Read(..)) => return fail("risposta inattesa (lettura)".into(), rx, true),
     };
     let mut detail = if echo == step.frame {
         String::new()
@@ -223,11 +234,12 @@ async fn run_step(step: &Step, run: &Runner<'_>, now: &impl Fn() -> i64) -> Sent
         rx,
         observed,
         detail,
+        may_have_run: true,
     }
 }
 
 /// Rilettura dopo l'eco: `(stato, valore riletto, spiegazione)`.
-async fn verify(
+pub(super) async fn verify(
     step: &Step,
     run: &Runner<'_>,
     now: &impl Fn() -> i64,

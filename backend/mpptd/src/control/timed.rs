@@ -2,7 +2,8 @@
 //! opposto con verifica. La riga `timed_actions` sopravvive al riavvio (il giro legge sempre dall'archivio). Se il
 //! ritorno non riesce (collegamento giù, nessuna risposta, rilettura diversa) resta `armed`: avviso urgente e nuovo
 //! tentativo ogni `RETRY_S`. È l'unica ripetizione voluta: il ritorno (`C0 01`, `C0 03`) rimette lo stato sicuro ed è
-//! idempotente; il comando dell'utente non si ripete mai.
+//! idempotente; il comando dell'utente non si ripete mai. Per lo stesso motivo il ritorno si arma anche quando la
+//! risposta al comando si perde dopo l'invio: il regolatore può averlo eseguito.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use std::time::Duration;
 use ampinvt::frame::{Action, Request};
 use ampinvt::registry;
 
-use super::execute::{execute, Report, Runner, StepReport, StepState};
+use super::execute::{execute, verify, Report, Runner, StepReport, StepState};
 use super::plan::{Plan, Requires, Step, Verify, PLAN_TTL_S};
 use serde_json::{json, Value};
 
@@ -89,9 +90,10 @@ pub fn arm(store: &SharedStore, plan: &Plan, report: &Report, now: i64) -> Vec<i
         .collect()
 }
 
-/// Conferma il ritorno preparato di un passo a tempo che il regolatore può aver eseguito (`applied` o `unverified`:
-/// l'eco c'è stata, l'effetto forse sì). Il ritorno sostituisce quelli in attesa per lo stesso comando: vale l'ultima
-/// durata chiesta, una scadenza più vecchia non annulla il comando nuovo.
+/// Conferma il ritorno preparato di un passo a tempo che il regolatore può aver eseguito (`applied`, `unverified`, o
+/// `failed` con la risposta persa dopo l'invio). Con l'eco il ritorno sostituisce quelli in attesa per lo stesso
+/// comando: vale l'ultima durata chiesta, una scadenza più vecchia non annulla il comando nuovo. Senza eco restano
+/// tutti: il comando nuovo può non essere partito, e il ritorno più vicino rimette comunque lo stato sicuro.
 pub fn arm_step(store: &SharedStore, step: &Step, report: &StepReport, now: i64) -> Option<i64> {
     let (id, d) = (report.timed_id?, step.duration_s?);
     let st = store.lock().expect("archivio avvelenato");
@@ -99,6 +101,9 @@ pub fn arm_step(store: &SharedStore, step: &Step, report: &StepReport, now: i64)
         // La riga resta `sending`: la arma il prossimo avvio.
         eprintln!("azione a tempo non armata: {e}");
         return None;
+    }
+    if !matches!(report.state, StepState::Applied | StepState::Unverified) {
+        return Some(id);
     }
     let why = format!("sostituita dall'azione a tempo {id}: ritorno non inviato");
     if let Err(e) = st.supersede_timed(&step.key, id, &why) {
@@ -136,6 +141,21 @@ fn revert_plan(t: &TimedRow, now: i64) -> Option<Plan> {
     })
 }
 
+/// Il regolatore ha rifiutato il ritorno perché non c'era nulla da annullare (il comando con la risposta persa non era
+/// stato eseguito, o qualcuno ha già rimesso lo stato): si rilegge, sennò si ritenterebbe e avviserebbe per sempre.
+async fn already_restored(
+    plan: &Plan,
+    step: &StepReport,
+    run: &Runner<'_>,
+    now: i64,
+) -> Option<String> {
+    if step.state != StepState::Rejected {
+        return None;
+    }
+    let (state, _, check) = verify(&plan.steps[0], run, &|| now).await;
+    (state == StepState::Applied).then(|| format!("{}; già a posto: {check}", step.detail))
+}
+
 /// Un giro: per ogni azione scaduta (e non ritentata da meno di `RETRY_S`) prova il ritorno. Avvisi per i fallimenti.
 pub async fn tick(store: &SharedStore, bus: Option<&BusHandle>, now: i64) -> Vec<Alert> {
     let armed = match store.lock().expect("archivio avvelenato").armed_timed() {
@@ -164,6 +184,8 @@ pub async fn tick(store: &SharedStore, bus: Option<&BusHandle>, now: i64) -> Vec
                 let s = &rep.steps[0];
                 if rep.state == StepState::Applied {
                     ("reverted", s.detail.clone())
+                } else if let Some(d) = already_restored(&plan, s, &run, now).await {
+                    ("reverted", d)
                 } else {
                     ("armed", format!("{}: {}", s.state.as_str(), s.detail))
                 }
