@@ -217,7 +217,9 @@ impl Poller {
     pub fn snapshot(&self, now: i64) -> Snapshot {
         let s = self.st();
         let age_s = s.rt_at.map(|t| now - t);
-        let stale = self.0.bus.state() != LinkState::Online
+        // Lo stato del bus resta l'ultimo visto anche dopo la chiusura: va guardata anche quella.
+        let stale = self.0.bus.is_closed()
+            || self.0.bus.state() != LinkState::Online
             || age_s.is_none_or(|a| a > 3 * self.cfg().idle.as_secs() as i64);
         Snapshot {
             realtime: s.rt,
@@ -363,6 +365,7 @@ impl Poller {
             tokio::select! {
                 () = tokio::time::sleep(wait) => {}
                 () = self.0.wake.notified() => {}
+                () = self.0.bus.closed() => return,
             }
         }
     }
