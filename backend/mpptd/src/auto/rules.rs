@@ -238,6 +238,11 @@ impl Condition {
     }
 }
 
+/// Tetto di `pause`: oltre, `now + duration_s` può traboccare (la pausa senza scadenza è dell'API).
+const MAX_PAUSE_S: i64 = 365 * 86_400;
+/// Buco senza letture oltre il quale l'attesa `for_s` riparte; uno più breve (collegamento che salta) no.
+const MAX_BLIND_S: i64 = 120;
+
 const EVENT_PREFIXES: [&str; 3] = ["link.", "settings.external", "action."];
 
 impl Rule {
@@ -322,8 +327,8 @@ impl Rule {
                 RuleAction::Write { key, .. } if registry::lookup(key).is_none() => {
                     return Err(format!("parametro `{key}` sconosciuto"))
                 }
-                RuleAction::Pause { duration_s } if *duration_s <= 0 => {
-                    return Err("pause: duration_s > 0".into())
+                RuleAction::Pause { duration_s } if !(1..=MAX_PAUSE_S).contains(duration_s) => {
+                    return Err(format!("pause: duration_s 1..={MAX_PAUSE_S}"))
                 }
                 _ => {}
             }
@@ -367,12 +372,16 @@ impl Decision {
 }
 
 /// Storia della regola fra un giro e l'altro.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct RuleState {
     /// Scattata e non ancora rientrata (solo trigger di livello).
     pub active: bool,
     /// Condizione vera (o nella banda d'isteresi) da quando.
     pub pending_since: Option<i64>,
+    /// Trigger per cui è partita l'attesa: se la regola cambia, l'attesa riparte.
+    pub pending_for: Option<Trigger>,
+    /// Primo giro senza lettura valida dall'ultima lettura (trigger di livello).
+    pub blind_since: Option<i64>,
     pub last_fired: Option<i64>,
     /// Già detto `Held` per questo episodio (un solo `Held` per episodio dei trigger di livello).
     pub held: bool,
@@ -510,8 +519,15 @@ fn level(
     tz: &TimeZone,
 ) -> Decision {
     let Some(lvl) = lvl else {
+        s.blind_since.get_or_insert(now);
         return Decision::Nothing;
     };
+    // La permanenza vale solo se osservata: non passa un buco lungo né una modifica del trigger.
+    let blind = s.blind_since.take().is_some_and(|t| now - t > MAX_BLIND_S);
+    if blind || s.pending_for.as_ref().is_some_and(|t| *t != rule.trigger) {
+        s.pending_since = None;
+        s.pending_for = None;
+    }
     if s.active {
         if lvl == Level::Off {
             s.active = false;
@@ -529,6 +545,7 @@ fn level(
         Level::Band => Decision::Nothing,
         Level::On => {
             let since = *s.pending_since.get_or_insert(now);
+            s.pending_for.get_or_insert_with(|| rule.trigger.clone());
             if now - since < for_s || !conditions_hold(rule, obs, now, tz) {
                 return Decision::Nothing;
             }
