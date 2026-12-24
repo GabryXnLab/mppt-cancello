@@ -81,6 +81,9 @@ export const isPlanExpired = computed<boolean>(() => {
   return planRemainingSeconds.value <= 0;
 });
 
+/** Cambia a ogni piano aperto o chiuso: una risposta arrivata per un foglio che non c'è più si scarta. */
+let sheet = 0;
+
 let unsubActions: (() => void) | null = null;
 let unsubRules: (() => void) | null = null;
 
@@ -128,6 +131,7 @@ function resetLocalInputs(): void {
 }
 
 async function createPlan(source: PlanSource, ctx: PlanContext = {}): Promise<void> {
+  const mine = ++sheet;
   stopMacroSubscriptions();
   resetLocalInputs();
   currentSource.value = source;
@@ -146,9 +150,11 @@ async function createPlan(source: PlanSource, ctx: PlanContext = {}): Promise<vo
     } else {
       plan = await planRaw(source.hex);
     }
+    if (mine !== sheet) return;
     currentPlan.value = plan;
     planLifecycle.value = 'reviewing';
   } catch (err) {
+    if (mine !== sheet) return;
     if (err instanceof ApiError) {
       planError.value = {
         status: err.status,
@@ -199,6 +205,7 @@ export async function refreshSettingsAndReplan(): Promise<void> {
 }
 
 export function closePlanSheet(): void {
+  sheet++;
   stopMacroSubscriptions();
   planLifecycle.value = 'idle';
   currentPlan.value = null;
@@ -242,6 +249,8 @@ export async function submitCurrentPlan(): Promise<void> {
 
   planLifecycle.value = 'applying';
   planError.value = null;
+  const mine = sheet;
+  const ctx = currentContext.value;
 
   try {
     const body: Schemas['ApplyBody'] = {
@@ -249,6 +258,13 @@ export async function submitCurrentPlan(): Promise<void> {
       phrase: plan.requires.phrase ? confirmPhraseInput.value.trim() : undefined,
     };
     const res = await applyPlan(plan.id, body);
+
+    if (mine !== sheet) {
+      // Il comando è partito comunque: si aggiorna lo stato e si avvisa chi l'aveva chiesto, non il foglio nuovo.
+      void refreshState();
+      if (!('macro_id' in res)) ctx.onDone?.(res as Schemas['Applied']);
+      return;
+    }
 
     if ('macro_id' in res && res.state === 'running') {
       appliedMacroInfo.value = res as Schemas['ApplyStarted'];
@@ -261,8 +277,9 @@ export async function submitCurrentPlan(): Promise<void> {
     appliedResult.value = applied;
     planLifecycle.value = 'result';
     void refreshState();
-    currentContext.value.onDone?.(applied);
+    ctx.onDone?.(applied);
   } catch (err) {
+    if (mine !== sheet) return;
     if (err instanceof ApiError) {
       planError.value = {
         status: err.status,
