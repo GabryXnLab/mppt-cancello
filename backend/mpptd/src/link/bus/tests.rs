@@ -224,3 +224,24 @@ async fn closed_transport_ends_the_bus() {
         Err(BusError::Closed)
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_late_refusal_of_another_action_is_not_this_ones() {
+    // `load_on` rifiutato (uscita non remota) con 3,5 s di ritardo: non deve sembrare il rifiuto di `block_charge`.
+    let mut sim = SimRegulator::new();
+    sim.inject(Fault::Delay { ms: 3500 });
+    let (h, _j, _log, _s) = setup(sim);
+    let late = Request::Command(Action::LoadOnAfterOff);
+    assert_eq!(
+        h.request(late, Priority::Control, LONG).await,
+        Err(BusError::Timeout)
+    );
+    let r = h
+        .request(
+            Request::Command(Action::BlockCharge),
+            Priority::Control,
+            LONG,
+        )
+        .await;
+    assert!(matches!(r, Ok(Response::Echo(e)) if e[2] == 2), "{r:?}");
+}

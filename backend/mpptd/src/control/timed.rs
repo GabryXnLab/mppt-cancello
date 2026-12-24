@@ -96,13 +96,21 @@ pub fn arm(store: &SharedStore, plan: &Plan, report: &Report, now: i64) -> Vec<i
 /// tutti: il comando nuovo può non essere partito, e il ritorno più vicino rimette comunque lo stato sicuro.
 pub fn arm_step(store: &SharedStore, step: &Step, report: &StepReport, now: i64) -> Option<i64> {
     let (id, d) = (report.timed_id?, step.duration_s?);
+    let echoed = matches!(report.state, StepState::Applied | StepState::Unverified);
     let st = store.lock().expect("archivio avvelenato");
-    if let Err(e) = st.confirm_timed(id, now, now.saturating_add(d)) {
+    // Senza eco vale la scadenza scritta prima dell'invio: l'attesa della risposta non allunga lo spegnimento.
+    let confirmed = if echoed {
+        st.confirm_timed(id, now, now.saturating_add(d))
+    } else {
+        st.timed(id)
+            .and_then(|t| st.confirm_timed(id, t.started, t.due))
+    };
+    if let Err(e) = confirmed {
         // La riga resta `sending`: la arma il prossimo avvio.
         eprintln!("azione a tempo non armata: {e}");
         return None;
     }
-    if !matches!(report.state, StepState::Applied | StepState::Unverified) {
+    if !echoed {
         return Some(id);
     }
     let why = format!("sostituita dall'azione a tempo {id}: ritorno non inviato");
@@ -141,15 +149,16 @@ fn revert_plan(t: &TimedRow, now: i64) -> Option<Plan> {
     })
 }
 
-/// Il regolatore ha rifiutato il ritorno perché non c'era nulla da annullare (il comando con la risposta persa non era
-/// stato eseguito, o qualcuno ha già rimesso lo stato): si rilegge, sennò si ritenterebbe e avviserebbe per sempre.
+/// Ritorno rifiutato o senza risposta, ma forse non c'è nulla da annullare (il comando non era stato eseguito, o lo
+/// stato è già tornato): decide la rilettura, sennò si ritenterebbe per sempre. Se lo stato non è quello sicuro si
+/// continua; quanti avvisi escono lo limita `Notifier` (`max_repeats`).
 async fn already_restored(
     plan: &Plan,
     step: &StepReport,
     run: &Runner<'_>,
     now: i64,
 ) -> Option<String> {
-    if step.state != StepState::Rejected {
+    if !matches!(step.state, StepState::Rejected | StepState::Failed) {
         return None;
     }
     let (state, _, check) = verify(&plan.steps[0], run, &|| now).await;

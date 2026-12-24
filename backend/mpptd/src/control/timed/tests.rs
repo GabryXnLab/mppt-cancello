@@ -307,6 +307,54 @@ async fn timed_a_refused_return_ends_only_if_the_state_is_already_safe() {
     assert_eq!((t.state.as_str(), t.attempts), ("armed", 1));
 }
 
+/// Il ritorno resta senza risposta ma la rilettura dice che il carico è acceso: chiuso, senza avvisi.
+#[tokio::test]
+async fn timed_a_silent_return_is_judged_by_the_reread() {
+    let sim: Sim = Arc::default();
+    set_output_mode(&sim, 4);
+    let bus = bus_to(&sim);
+    let store = mem_store();
+    let (_, ids) = send_timed(&sim, &bus, &store, "load_off", 60).await;
+    assert!(!load_is_on(&sim));
+    sim.lock().unwrap().inject(ampinvt::sim::Fault::Silence);
+    assert!(tick(&store, Some(&bus), NOW + 60).await.is_empty());
+    assert!(load_is_on(&sim));
+    let t = store.lock().unwrap().timed(ids[0]).unwrap();
+    assert_eq!(t.state, "reverted", "{}", t.detail);
+}
+
+/// L'attesa della risposta persa non sposta in avanti la scadenza.
+#[tokio::test]
+async fn timed_a_lost_reply_keeps_the_deadline_written_before_the_send() {
+    let sim: Sim = Arc::default();
+    let store = mem_store();
+    let deaf = deaf_bus(&sim, false);
+    let s = sim.lock().unwrap().settings();
+    let p = plan(
+        &[Ask::Command {
+            key: "block_charge".into(),
+            duration_s: Some(60),
+        }],
+        &Ctx {
+            settings: &s,
+            limits: &Limits::default(),
+            actor: "a",
+            now: NOW,
+        },
+    )
+    .unwrap();
+    let run = Runner {
+        bus: &deaf,
+        store: &store,
+        poller: None,
+        origin: "api",
+    };
+    let rep = execute(&p, &run, || NOW).await;
+    let ids = arm(&store, &p, &rep, NOW + 3);
+    let t = store.lock().unwrap().timed(ids[0]).unwrap();
+    assert_eq!((t.started, t.due), (NOW, NOW + 60));
+}
+
 #[tokio::test]
 async fn timed_states_for_the_ui_and_action_events() {
     let store = mem_store();

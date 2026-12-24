@@ -220,11 +220,16 @@ fn now_ms() -> u64 {
 
 /// La risposta attesa a una richiesta: stessa lettura, oppure eco/errore dello stesso comando.
 fn is_answer(req: &Request, resp: &Response) -> bool {
-    let cmd = req.encode()[1];
+    let frame = req.encode();
+    let cmd = frame[1];
     match resp {
         Response::Read(k, _) => matches!(req, Request::Read(r) if r == k),
         Response::Echo(e) => !matches!(req, Request::Read(_)) && e[1] == cmd,
-        Response::Error { cmd: c, .. } => *c == cmd,
+        // Per i comandi immediati conta anche l'azione: il rifiuto tardivo di un altro `C0` farebbe credere non
+        // eseguito questo, e il suo ritorno a tempo andrebbe perso.
+        Response::Error { cmd: c, code, .. } => {
+            *c == cmd && (!matches!(req, Request::Command(_)) || *code == frame[2])
+        }
     }
 }
 
