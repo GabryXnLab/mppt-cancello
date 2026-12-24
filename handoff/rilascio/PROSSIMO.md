@@ -5,7 +5,7 @@ Decide il proprietario, perché il push su `main` aggiorna da solo il servizio c
 - `fix/ritorno-a-tempo`: il lotto più la correzione del ritorno a tempo quando si perde la risposta.
 
 **Pubblicare**: `git push origin <ramo>:main` (avanzamento semplice da 9d3e11e); la CI rifà le prove e pubblica le immagini, il timer `mppt-cancello-autodeploy` le applica entro circa 5 minuti.
-**Versione viva prima**: commit b3fd70e; backend `ghcr.io/gabryxnlab/mppt-cancello@sha256:244be7bfb936bbf389ad97db154f8077229648856d9c44380046306b6fabd7e5`, PWA `mppt-cancello-frontend@sha256:7c4ae926bb926ac1d3253cf934da7ea3500223105796ecb39f0f51efa5e30bc3`.
+**Versione viva prima**: backend `ghcr.io/gabryxnlab/mppt-cancello@sha256:244be7bfb936bbf389ad97db154f8077229648856d9c44380046306b6fabd7e5` (commit b3fd70e), PWA (dal 20/12, icone nuove) `mppt-cancello-frontend@sha256:7c4ae926bb926ac1d3253cf934da7ea3500223105796ecb39f0f51efa5e30bc3`.
 **Tornare indietro**: `git revert` dei commit su `main` e push: il timer applica la versione ricostruita. Riapplicare a mano il digest vecchio non basta: finché il timer è attivo rimette `latest`. Non ci sono migrazioni dell'archivio. La procedura non è stata provata.
 Prima di tornare indietro controllare che non ci siano azioni a tempo in corso: la versione vecchia ignora le righe `sending`.
 
