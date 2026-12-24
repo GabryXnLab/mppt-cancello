@@ -17,3 +17,4 @@ Italiano per testi e commit, identificatori in inglese.
 - Mai inserire credenziali, chiavi, certificati, file `.ovpn`, IP privati reali o MAC nel repo.
 - Nessun test automatico deve contattare il regolatore reale o impostare `MPPT_REGISTER`.
 - Build Rust in `backend/target`.
+- Windows (requisito del proprietario): il backend deve restare compilabile per Windows (codice solo Unix dietro `cfg(unix)`); stato in `docs/WINDOWS.md` (al 2026-12-23: compila e passa i test sotto wine, mai provato su Windows vero).

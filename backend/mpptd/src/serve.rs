@@ -22,7 +22,9 @@ use crate::store::Store;
 /// Un `kid` sconosciuto fa rileggere il JWKS al più una volta ogni 30 s.
 const JWKS_REFETCH_S: i64 = 30;
 
+/// Ctrl-C ovunque; SIGTERM solo su Unix (Windows non lo ha).
 async fn shutdown_signal() {
+    #[cfg(unix)]
     let term = async {
         match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
             Ok(mut s) => {
@@ -31,6 +33,8 @@ async fn shutdown_signal() {
             Err(_) => std::future::pending().await,
         }
     };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
     tokio::select! { _ = tokio::signal::ctrl_c() => {}, () = term => {} }
 }
 

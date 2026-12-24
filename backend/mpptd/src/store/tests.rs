@@ -65,5 +65,6 @@ fn store_wal_file_and_reopen() {
     let s = Store::open(&p).unwrap();
     assert_eq!(s.schema_version().unwrap(), 11);
     assert_eq!(s.kv_get("k").unwrap().as_deref(), Some("v"));
+    drop(s); // Windows non cancella un archivio ancora aperto.
     std::fs::remove_dir_all(dir).unwrap();
 }
