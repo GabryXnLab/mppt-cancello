@@ -21,13 +21,13 @@ Non toccati i file di `cloud/mppt-cancello-windows` (`serve.rs`, `tls*`, `store/
 - Dopo: `backend/scripts/verifica.sh` (fmt, clippy `-D warnings`, test, schema): verde, 258 (36 + 220 + 2);
   `mpptd --lib` altri 3 giri 220/220. `pnpm test` 12/12, `pnpm typecheck` e `pnpm build` verdi.
 - Rossi prima della correzione: i 6 test Rust nuovi (difetti 1-6) e i 2 di `scripts/plan-engine.test.mjs`.
-- I commit intermedi non sono stati provati uno per uno; la verifica è sull'HEAD finale.
+- Commit backend uno per uno: clippy `-D warnings` e test verdi (253, 254, 255, 256, 258); fmt solo sull'HEAD.
 
-## Aperti, da decidere (non corretti)
+## Non fatto (supera il brief o serve una decisione)
 - **Il più serio**: se l'eco di `load_off`/`block_charge` si perde (timeout o collegamento chiuso dopo l'invio), il
-  regolatore può aver eseguito ma nessun ritorno viene armato: il carico può restare spento. È una scelta fissata dal
-  test `timed_only_applied_or_unverified_steps_are_armed`, quindi non toccata. Proposta: armare anche sugli esiti
-  sconosciuti (il ritorno è idempotente).
+  regolatore può aver eseguito ma nessun ritorno viene armato: il carico può restare spento. Il test
+  `timed_only_applied_or_unverified_steps_are_armed` fissa questo comportamento: correggerlo vuol dire cambiare il
+  test, quindi non fatto. Proposta: armare anche sugli esiti sconosciuti (il ritorno è idempotente).
 - Riavvio del servizio fra invio del comando e armo del ritorno: ritorno perso (servirebbe armare prima di inviare).
 - Il turno unico vale solo per gli `apply` dell'API: automazioni e macro in corso non lo prendono, e una macro
   avviata da regola non usa `begin_macro`.
