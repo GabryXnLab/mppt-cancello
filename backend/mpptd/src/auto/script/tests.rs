@@ -360,3 +360,95 @@ async fn script_replicates_a_rule_in_the_engine() {
         .is_empty());
     assert_eq!(rig.tx(), 0);
 }
+
+#[test]
+fn script_cannot_block_the_thread_outside_the_time_limit() {
+    // `sleep` è una sola operazione nativa: `on_progress` non la interrompe.
+    for src in ["sleep(3)", "sleep(3.0)", r#"Fn("sleep").call(3)"#] {
+        let t = Instant::now();
+        let r = sandbox(Instant::now() + MAX_TIME).run(src);
+        assert!(r.is_err(), "{src}");
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "{src}: {:?}",
+            t.elapsed()
+        );
+    }
+}
+
+#[test]
+fn script_cannot_catch_the_limits() {
+    for src in [
+        "try { loop {} } catch {} 1",
+        "loop { try { loop {} } catch {} }",
+    ] {
+        assert!(
+            sandbox(Instant::now() + MAX_TIME).run(src).is_err(),
+            "{src}"
+        );
+    }
+}
+
+#[test]
+fn script_memory_stays_bounded() {
+    for src in [
+        "let a = []; a.pad(1000000000, 0);",
+        "let a = blob(1000000000);",
+        r#"let s = ""; s.pad(1000000000, 'x');"#,
+        "let a = [1]; loop { a += a; }",
+        "let a = []; loop { a = [a]; }",
+        "let m = #{}; loop { m = #{m: m}; }",
+        "let a = []; loop { a = [a]; print(a); }",
+    ] {
+        assert!(
+            sandbox(Instant::now() + MAX_TIME).run(src).is_err(),
+            "{src}"
+        );
+    }
+    // Valori condivisi (chiusure) che si contengono: errore o fine, mai un crollo del processo.
+    for src in [
+        "let a = []; let f = || a; a.push(a); a",
+        "let m = #{}; let f = || m; m.x = m; m",
+        "let a = []; let f = || a; a.push(f); f.call()",
+    ] {
+        let _ = sandbox(Instant::now() + MAX_TIME).run(src);
+    }
+}
+
+#[tokio::test]
+async fn script_history_returns_the_documented_points() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    {
+        let st = rig.store.lock().unwrap();
+        for i in 0..1_100 {
+            st.insert_sample(&crate::store::Sample {
+                ts: NOW - 33_000 + i * 30,
+                rt: rt(1250),
+                raw: None,
+            })
+            .unwrap();
+        }
+    }
+    let sc = script(r#"print(`${history("batt_v", 86400).len()}`)"#, "{}");
+    let o = run(&sc.source, inputs(&rig, &s, &sc));
+    assert_eq!(o.error, None);
+    assert_eq!(o.log, vec![HISTORY_MAX_POINTS.to_string()]);
+}
+
+#[tokio::test]
+async fn script_without_a_reading_sees_no_value_not_zero() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    // `state()` è `()`: confrontarne un campo è un errore, non «batteria a 0 V».
+    let sc = script(
+        r#"print(`${state() == ()} ${history("batt_v", 60).len()}`); if state().batt_v < 12.0 { notify("bassa") }"#,
+        "{}",
+    );
+    let o = run(
+        &sc.source,
+        Inputs::new(&sc, &rig.env(&s), &Obs::default(), NOW),
+    );
+    assert_eq!(o.log, vec!["true 0"]);
+    assert!(o.error.is_some() && o.notices.is_empty(), "{o:?}");
+}

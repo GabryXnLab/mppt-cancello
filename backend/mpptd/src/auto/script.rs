@@ -3,7 +3,7 @@
 //! dell'host `state()`, `settings()`, `history(serie, secondi)`, `notify(…)`, `plan(…)`, `apply(piano)`.
 //!
 //! Sandbox: `Engine::new_raw` col solo pacchetto standard (nessuna funzione di file, rete o processo esiste),
-//! `import` assente (feature `no_module`), `eval` disattivato; tetti di operazioni, tempo (200 ms, `on_progress`),
+//! `import` assente (feature `no_module`), `eval` e `sleep` disattivati; tetti di operazioni, tempo (200 ms, `on_progress`),
 //! profondità, stringhe, array e mappe. Lo script non agisce durante il giro: `notify` e `apply` si raccolgono e si
 //! eseguono dopo, solo se lo script è finito senza errori. `plan` passa da piano, permessi dello script e guardie
 //! (come una regola, `Origin::Automation`); `apply` accetta un solo piano per giro e un piano una volta sola, e lo
@@ -107,6 +107,8 @@ pub fn check(source: &str) -> Result<(), String> {
         .map_err(|e| format!("source: {e}"))
 }
 
+const NO_SLEEP: &str = "sleep: non disponibile";
+
 fn sandbox(deadline: Instant) -> Engine {
     let mut e = Engine::new_raw();
     e.register_global_module(StandardPackage::new().as_shared_module());
@@ -116,10 +118,14 @@ fn sandbox(deadline: Instant) -> Engine {
     e.set_max_expr_depths(64, 32);
     e.set_max_string_size(8 * 1024);
     e.set_max_array_size(2 * HISTORY_MAX_POINTS);
-    e.set_max_map_size(256);
+    // Il tetto conta le voci di tutte le mappe di un valore: `history` ne dà due per punto.
+    e.set_max_map_size(2 * HISTORY_MAX_POINTS);
     e.set_max_variables(256);
     e.set_max_functions(64);
     e.on_progress(move |_| (Instant::now() >= deadline).then(|| "tempo".into()));
+    // `sleep` del pacchetto standard è una sola operazione: terrebbe fermo il thread oltre ogni tetto.
+    e.register_fn("sleep", |_: i64| -> HostResult<()> { Err(NO_SLEEP.into()) });
+    e.register_fn("sleep", |_: f64| -> HostResult<()> { Err(NO_SLEEP.into()) });
     e
 }
 
