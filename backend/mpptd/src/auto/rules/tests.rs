@@ -430,3 +430,67 @@ fn rules_cooldown_holds_once_then_fires() {
         ]
     );
 }
+
+#[test]
+fn rules_permanence_does_not_count_time_without_data() {
+    let r = rule(LOW, "");
+    let none = Obs::default();
+    // Un campione basso, un'ora senza dati, un altro campione basso: la permanenza riparte.
+    let steps = vec![
+        (0, obs(1190), vec![]),
+        (90, none.clone(), vec![]),
+        (3600, obs(1190), vec![]),
+        (4200, obs(1190), vec![]),
+    ];
+    assert_eq!(play(&r, &steps), vec![(4200, Decision::Fire)]);
+    // Un buco breve (collegamento che salta) non azzera l'attesa.
+    let steps = vec![
+        (0, obs(1190), vec![]),
+        (120, none.clone(), vec![]),
+        (180, none, vec![]),
+        (240, obs(1190), vec![]),
+        (600, obs(1190), vec![]),
+    ];
+    assert_eq!(play(&r, &steps), vec![(600, Decision::Fire)]);
+}
+
+#[test]
+fn rules_edited_trigger_restarts_the_permanence() {
+    let old = rule(LOW, "");
+    let new = rule(&LOW.replace("12.0", "11.5"), "");
+    let step = |r: &Rule, st: &RuleState, t: i64, v: u16| {
+        decide(r, &obs(v), st, T0 + t, &tz(), &[], false)
+    };
+    let (_, st) = step(&old, &RuleState::default(), 0, 1190);
+    // Modificata mentre aspettava: i 600 s della vecchia soglia non valgono per la nuova.
+    let (d, st) = step(&new, &st, 600, 1140);
+    assert_eq!(d, Decision::Nothing);
+    assert_eq!(step(&new, &st, 1200, 1140).0, Decision::Fire);
+}
+
+#[test]
+fn rules_pause_duration_is_bounded() {
+    let json = |d: i64| {
+        format!(
+            r#"{{"id": "a", "trigger": {{"type": "no_data", "for_s": 9}}, "actions": [{{"type": "pause", "duration_s": {d}}}]}}"#
+        )
+    };
+    assert!(Rule::parse(&json(31_536_000)).is_ok());
+    // `now + duration_s` non deve traboccare: una pausa nel passato non ferma nulla.
+    assert!(Rule::parse(&json(i64::MAX)).unwrap_err().contains("pause"));
+}
+
+#[test]
+fn rules_without_a_reading_nothing_compares_as_zero() {
+    let r = rule(
+        r#"{"type": "threshold", "series": "batt_v", "op": "<", "value": 12.0}"#,
+        "",
+    );
+    assert!(play(&r, &[(0, Obs::default(), vec![])]).is_empty());
+    let c = Condition::Series {
+        series: Series::BattV,
+        op: Op::Lt,
+        value: 12.0,
+    };
+    assert!(!c.holds(None, T0, &tz()));
+}
