@@ -24,9 +24,10 @@ use crate::control::guard::{check, Origin, Site, State as GuardState};
 use crate::control::plan::{plan as make_plan, Ask, Ctx, Plan};
 use crate::control::site::{Proposal, SiteChange, SiteSettings};
 use crate::control::{timed, Refusal};
+use crate::link::bus::BusHandle;
 use crate::link::state::Status;
 use crate::notify::{Notice, Priority};
-use crate::poll::unix_now;
+use crate::poll::{unix_now, Poller};
 use crate::store::ActionRow;
 
 /// Un piano scaduto resta in mappa per dare `409 expired` invece di `404`.
@@ -45,6 +46,8 @@ pub(super) struct Entry {
 #[derive(Default)]
 pub struct Control {
     plans: Mutex<HashMap<String, Entry>>,
+    /// Un apply alla volta: le guardie (bilanci, intervallo del carico) leggono il registro dopo il precedente.
+    applying: Arc<tokio::sync::Mutex<()>>,
     /// Macro in corso (una alla volta per id: il bus è uno solo).
     running: Mutex<HashSet<String>>,
     /// Letta da guardie, piani, automazioni e poller a ogni uso; la scrive solo un piano `site`.
@@ -57,6 +60,7 @@ impl Control {
     pub fn new(site: SiteSettings) -> Self {
         Self {
             plans: Mutex::default(),
+            applying: Arc::default(),
             running: Mutex::default(),
             site_settings: Arc::new(RwLock::new(site)),
             device_info: Mutex::default(),
@@ -434,6 +438,7 @@ pub(super) async fn apply_at(
     if st.control.plans().get(id).is_some_and(|e| e.site.is_some()) {
         return super::site::apply(st, p, id, &ab, now);
     }
+    let turn = st.control.applying.clone().lock_owned().await;
     let Some(poller) = st.poller() else {
         return refuse(&Refusal::new("link", "nessun collegamento con l'Elfin"));
     };
@@ -499,16 +504,34 @@ pub(super) async fn apply_at(
     if plan.flow.is_some() {
         return super::macros::spawn_run(st, plan, bus, poller, guard);
     }
+    // In un compito suo: se il client si stacca axum lascia cadere l'handler, ma il comando è già sul bus e
+    // registro, ritorno a tempo e avvisi devono arrivare in fondo.
+    let st = st.clone();
+    let task = tokio::spawn(async move {
+        let _turn = turn;
+        run_plan(&st, &plan, &bus, &poller).await
+    });
+    task.await.unwrap_or_else(|e| {
+        problem_code(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "errore interno",
+            "apply",
+            &e.to_string(),
+        )
+    })
+}
+
+async fn run_plan(st: &AppState, plan: &Plan, bus: &BusHandle, poller: &Poller) -> Response {
     let run = Runner {
-        bus: &bus,
+        bus,
         store: &st.store,
-        poller: Some(&poller),
+        poller: Some(poller),
         origin: "api",
     };
-    let report = execute(&plan, &run, unix_now).await;
-    let armed = timed::arm(&st.store, &plan, &report, unix_now());
-    publish(st, &plan, &report);
-    notify(st, &plan, &report);
+    let report = execute(plan, &run, unix_now).await;
+    let armed = timed::arm(&st.store, plan, &report, unix_now());
+    publish(st, plan, &report);
+    notify(st, plan, &report);
     Json(json!({
         "plan_id": plan.id,
         "state": report.state.as_str(),

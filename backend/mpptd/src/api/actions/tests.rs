@@ -464,3 +464,66 @@ async fn una_riga_del_registro_con_i_frame_e_404_se_manca() {
     let (c, _) = one("abc").await;
     assert_eq!(c, 400);
 }
+
+#[tokio::test]
+async fn il_client_che_si_stacca_non_perde_registro_ne_ritorno() {
+    let rig = Rig::new().await;
+    let who = admin();
+    let body = json!({"steps": [{"type": "command", "key": "block_charge", "duration_s": 60}]});
+    let (c, p) = rig.plan(&who, body).await;
+    assert_eq!(c, 200, "{p}");
+    let id = p["id"].as_str().unwrap();
+    let ab = json!({"confirm": true, "phrase": p["phrase"]});
+    let sent = || rig.tx(|b| b[1] == 0xC0 && b[2] == 2);
+    // La connessione HTTP cade appena il comando è sul bus: axum lascia il futuro dell'handler.
+    tokio::select! {
+        biased;
+        r = rig.apply(&who, id, ab, unix_now()) => panic!("finita prima del distacco: {r:?}"),
+        () = async { while sent() == 0 { tokio::task::yield_now().await } } => {}
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(rig.rows().len(), 1, "riga nel registro");
+    let armed = rig.st.store.lock().unwrap().armed_timed().unwrap();
+    assert_eq!(armed.len(), 1, "ritorno armato");
+}
+
+#[tokio::test]
+async fn due_piani_insieme_non_superano_il_bilancio_di_scritture() {
+    let rig = Rig::new().await;
+    let now = unix_now();
+    let want = rig.delay_on() + 1;
+    let (_, a) = rig.plan(&operator(), write_delay(want)).await;
+    let (_, b) = rig.plan(&operator(), write_delay(want + 1)).await;
+    // Resta una sola scrittura di `delay_on` per oggi.
+    let code = ampinvt::registry::lookup("delay_on").unwrap().code;
+    let row = ActionRow {
+        id: 0,
+        ts: now,
+        plan_id: "prima".into(),
+        step: 0,
+        actor: "x".into(),
+        origin: "api".into(),
+        kind: "write".into(),
+        key: "delay_on".into(),
+        class: "caution".into(),
+        cmd: 0xD0,
+        code,
+        tx_hex: String::new(),
+        rx_hex: None,
+        before: None,
+        after: None,
+        observed: None,
+        duration_s: None,
+        state: "applied".into(),
+        detail: String::new(),
+    };
+    for _ in 1..crate::control::guard::WRITES_PER_PARAM_DAY {
+        rig.st.store.lock().unwrap().insert_action(&row).unwrap();
+    }
+    let (who, ab) = (operator(), json!({"confirm": true}));
+    let (ra, rb) = tokio::join!(
+        rig.apply(&who, a["id"].as_str().unwrap(), ab.clone(), now),
+        rig.apply(&who, b["id"].as_str().unwrap(), ab.clone(), now),
+    );
+    assert_eq!(rig.tx(|b| b[1] == 0xD0), 1, "{ra:?} {rb:?}");
+}
