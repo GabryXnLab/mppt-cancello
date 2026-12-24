@@ -147,6 +147,11 @@ impl BusHandle {
         self.tx.is_closed()
     }
 
+    /// Attende la fine dell'attore.
+    pub async fn closed(&self) {
+        self.tx.closed().await;
+    }
+
     pub fn state(&self) -> LinkState {
         *self.state.borrow()
     }

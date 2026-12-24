@@ -13,6 +13,7 @@ use super::*;
 use crate::auto::engine::Engine;
 use crate::auto::macros::Macro;
 use crate::auto::rules::{Obs, Rule};
+use crate::control::gate::Gate;
 use crate::control::guard::LinkPower;
 use crate::link::bus::{spawn, BusConfig, Direction};
 use crate::link::state::LinkEvent;
@@ -27,6 +28,7 @@ struct Rig {
     limits: Limits,
     site: Site,
     tz: TimeZone,
+    gate: Arc<Gate>,
 }
 
 impl Rig {
@@ -61,6 +63,7 @@ impl Rig {
             limits: Limits::default(),
             site: Site::default(),
             tz: TimeZone::get("Europe/Rome").unwrap(),
+            gate: Arc::default(),
         }
     }
 
@@ -80,6 +83,7 @@ impl Rig {
             limits: &self.limits,
             site: &self.site,
             tz: &self.tz,
+            gate: &self.gate,
         }
     }
 
@@ -336,4 +340,57 @@ async fn disconnect_event_resolves_on_reconnect() {
     assert!(!open("rule:perso") && !open("script:perso"));
     assert!(e.round(&obs, &conn, &env, NOW + 60).await.is_empty());
     assert_eq!(rig.tx(), 0);
+}
+
+#[tokio::test]
+async fn rules_pause_never_shortens_an_existing_pause() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    rig.store
+        .lock()
+        .unwrap()
+        .kv_set(PAUSED_UNTIL, &PAUSE_FOREVER.to_string())
+        .unwrap();
+    let p = rule(r#"[{"type": "pause", "duration_s": 300}]"#, "{}");
+    assert!(act(&p, Decision::Fire, &rig.env(&s), NOW).await[0].ok);
+    let until = rig.store.lock().unwrap().kv_get(PAUSED_UNTIL).unwrap();
+    assert_eq!(until, Some(PAUSE_FOREVER.to_string()));
+}
+
+#[tokio::test]
+async fn rules_command_waits_for_the_shared_turn() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    let r = rule(BACKLIGHT, r#"{"may_command": true}"#);
+    let env = rig.env(&s);
+    let held = rig.gate.turn().await;
+    let mut run = std::pin::pin!(act(&r, Decision::Fire, &env, NOW));
+    assert!(tokio::time::timeout(Duration::from_millis(200), &mut run)
+        .await
+        .is_err());
+    assert_eq!(rig.tx(), 0, "niente sul bus fuori turno");
+    drop(held);
+    assert!(run.await[0].ok);
+}
+
+#[tokio::test]
+async fn rules_macro_already_running_is_not_started_again() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    let m = r#"{"id": "luci", "steps": [{"type": "command", "key": "backlight"}]}"#;
+    rig.store
+        .lock()
+        .unwrap()
+        .upsert_macro("luci", m, true)
+        .unwrap();
+    let r = rule(
+        r#"[{"type": "macro", "name": "luci"}]"#,
+        r#"{"may_command": true}"#,
+    );
+    let running = rig.gate.begin_macro("luci").unwrap();
+    let out = act(&r, Decision::Fire, &rig.env(&s), NOW).await;
+    assert!(out[0].detail.contains("già in corso"), "{out:?}");
+    assert_eq!(rig.tx(), 0);
+    drop(running);
+    assert!(act(&r, Decision::Fire, &rig.env(&s), NOW).await[0].ok);
 }

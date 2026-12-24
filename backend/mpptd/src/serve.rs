@@ -107,7 +107,11 @@ pub async fn run(cfg: Config) -> Result<(), String> {
     let d = cfg
         .demo
         .then(|| tokio::spawn(crate::demo::run_sim(ea.to_string())));
-    let hub = Hub::new();
+    // Gli `id` dello stream partono dall'ora di avvio: quelli di prima del riavvio restano sotto (resync).
+    let boot_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0));
+    let hub = Hub::starting_at(boot_ms);
     let f = tokio::spawn(api::stream::forward_link(link.clone(), hub.clone()));
     let s = tokio::spawn(supervise(
         link.clone(),
@@ -159,6 +163,7 @@ pub async fn run(cfg: Config) -> Result<(), String> {
         Some(notifier.clone()),
         tz.clone(),
         control.site_settings.clone(),
+        control.gate.clone(),
     ));
     let m = tokio::spawn(crate::store::maintain::run(store.clone(), tz));
     let jwt = match (cfg.hestia_issuer, cfg.jwks_url) {

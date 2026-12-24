@@ -15,6 +15,7 @@ use super::macros::{Macro, RULE_WAIT_S};
 use super::rules::{Decision, Permissions, Rule, RuleAction};
 use crate::control::execute::{execute, Runner, StepState};
 use crate::control::flow::{run_flow, FlowEnv};
+use crate::control::gate::Gate;
 use crate::control::guard::{self, Origin, Site, State};
 use crate::control::plan::{plan, Ask, Ctx, Plan};
 use crate::control::{timed, Refusal};
@@ -40,6 +41,8 @@ pub struct Env<'a> {
     pub limits: &'a Limits,
     pub site: &'a Site,
     pub tz: &'a TimeZone,
+    /// Turno e macro in corso, gli stessi dell'API.
+    pub gate: &'a Arc<Gate>,
 }
 
 /// Esito di un'azione.
@@ -207,12 +210,16 @@ async fn one(rule: &Rule, a: &RuleAction, env: &Env<'_>, now: i64) -> Done {
             notifier_call(env, "notify", move |n| n.send(&notice)).await
         }
         RuleAction::Pause { duration_s } => {
-            let until = now + duration_s;
-            let r = env
-                .store
-                .lock()
-                .expect("archivio avvelenato")
-                .kv_set(PAUSED_UNTIL, &until.to_string());
+            let store = env.store.lock().expect("archivio avvelenato");
+            // Mai più corta di quella in corso (anche senza scadenza, messa da un admin).
+            let until = store
+                .kv_get(PAUSED_UNTIL)
+                .ok()
+                .flatten()
+                .and_then(|v| v.parse::<i64>().ok())
+                .map_or(now + duration_s, |u| u.max(now + duration_s));
+            let r = store.kv_set(PAUSED_UNTIL, &until.to_string());
+            drop(store);
             match r {
                 Ok(()) => done(
                     "pause",
@@ -297,13 +304,15 @@ fn runner<'a>(env: &Env<'a>, bus: &'a BusHandle) -> Runner<'a> {
 /// Prepara → esegue (una volta) → arma il ritorno dei comandi a tempo.
 async fn apply(rule: &Rule, what: &str, ask: Ask, env: &Env<'_>, now: i64) -> Done {
     let refused = |r: Refusal| done(what, false, format!("rifiutato: {r}"));
+    // Controllo ed esecuzione nello stesso turno: le guardie vedono ciò che gli altri hanno già fatto.
+    let _turn = env.gate.turn().await;
     match prepare(rule, &[ask], env, now) {
         Ok(p) => execute_plan(what, &p, env, now).await,
         Err(r) => refused(r),
     }
 }
 
-/// Esegue (una volta) un piano già controllato e arma il ritorno dei comandi a tempo.
+/// Esegue (una volta) un piano già controllato e arma il ritorno dei comandi a tempo. Chi chiama tiene il turno.
 pub(super) async fn execute_plan(what: &str, p: &Plan, env: &Env<'_>, now: i64) -> Done {
     let Some(bus) = env.bus else {
         let r = Refusal::new("link", "collegamento con l'Elfin non online");
@@ -348,6 +357,9 @@ async fn run_macro(rule: &Rule, name: &str, env: &Env<'_>, now: i64) -> Done {
             "le attese superano {RULE_WAIT_S} s: da una regola non si avvia"
         ));
     }
+    let Some(_running) = env.gate.begin_macro(name) else {
+        return refused("la macro è già in corso".into());
+    };
     let (asks, flow) = m.flow();
     let mut p = match prepare(rule, &asks, env, now) {
         Ok(p) => p,
@@ -388,11 +400,11 @@ async fn run_macro(rule: &Rule, name: &str, env: &Env<'_>, now: i64) -> Done {
             realtime: &realtime,
             notify: &notify,
             tz: env.tz,
+            gate: env.gate,
         },
         unix_now,
     )
     .await;
-    timed::arm(env.store, &p, &out.report, unix_now());
     Done {
         what,
         ok: out.state == "applied",

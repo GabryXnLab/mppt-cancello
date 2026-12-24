@@ -55,6 +55,54 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Ritorno scritto prima di inviare il comando (`sending`): `armed_timed` non lo vede finché non è confermato.
+    pub fn insert_sending(&self, t: &TimedRow) -> Result<i64, StoreError> {
+        let id = self.insert_timed(t)?;
+        self.conn.execute(
+            "UPDATE timed_actions SET state = 'sending' WHERE id = ?1",
+            [id],
+        )?;
+        Ok(id)
+    }
+
+    /// Il regolatore può aver eseguito: il ritorno è armato, con la scadenza da adesso.
+    pub fn confirm_timed(&self, id: i64, started: i64, due: i64) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE timed_actions SET state = 'armed', started = ?2, due = ?3 \
+             WHERE id = ?1 AND state IN ('sending', 'armed')",
+            (id, started, due),
+        )?;
+        Ok(())
+    }
+
+    /// Il comando non è stato eseguito: nessun ritorno da fare.
+    pub fn drop_sending(&self, id: i64) -> Result<(), StoreError> {
+        self.conn.execute(
+            "DELETE FROM timed_actions WHERE id = ?1 AND state = 'sending'",
+            [id],
+        )?;
+        Ok(())
+    }
+
+    /// All'avvio: un invio interrotto può essere arrivato al regolatore, il suo ritorno va fatto.
+    pub fn recover_sending(&self) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE timed_actions SET state = 'armed' WHERE state = 'sending'",
+            [],
+        )?;
+        Ok(())
+    }
+
+    /// Chiude senza ritorno le azioni in attesa su `key`, tranne `keep`.
+    pub fn supersede_timed(&self, key: &str, keep: i64, detail: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE timed_actions SET state = 'reverted', detail = ?3 \
+             WHERE key = ?1 AND id <> ?2 AND state = 'armed'",
+            (key, keep, detail),
+        )?;
+        Ok(())
+    }
+
     /// Le azioni ancora da riportare indietro, dalla scadenza più vicina.
     pub fn armed_timed(&self) -> Result<Vec<TimedRow>, StoreError> {
         let mut st = self.conn.prepare(&format!(
@@ -91,7 +139,7 @@ impl Store {
     ) -> Result<(), StoreError> {
         self.conn.execute(
             "UPDATE timed_actions SET state = ?2, attempts = attempts + 1, last_try = ?3, detail = ?4 \
-             WHERE id = ?1",
+             WHERE id = ?1 AND state = 'armed'",
             (id, state, ts, detail),
         )?;
         Ok(())

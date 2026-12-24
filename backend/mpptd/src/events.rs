@@ -51,12 +51,18 @@ impl Default for Hub {
 
 impl Hub {
     pub fn new() -> Self {
+        Self::starting_at(0)
+    }
+
+    /// Anello i cui `id` partono da `base + 1`. Il servizio passa l'ora di avvio in millisecondi: gli `id` di una vita
+    /// precedente restano sotto i nuovi, e chi riprende con uno di quelli riceve `resync`.
+    pub fn starting_at(base: u64) -> Self {
         Self(Arc::new(Inner {
             ring: Mutex::new(Ring {
-                latest: 0,
+                latest: base,
                 buf: VecDeque::with_capacity(RING),
             }),
-            tx: watch::channel(0).0,
+            tx: watch::channel(base).0,
         }))
     }
 
@@ -141,5 +147,25 @@ mod tests {
         let s = h.since(50);
         assert!(s.lost);
         assert!(s.events.is_empty());
+    }
+
+    #[test]
+    fn id_piu_basso_di_un_altra_vita_e_perdita() {
+        let old = Hub::starting_at(1_000);
+        let mut seen = 0;
+        for _ in 0..5 {
+            seen = old.publish("sample", &json!(0));
+        }
+        let new = Hub::starting_at(2_000);
+        assert!(
+            new.since(seen).lost,
+            "ancora nessun evento nella vita nuova"
+        );
+        for _ in 0..40 {
+            new.publish("sample", &json!(0));
+        }
+        assert!(new.since(seen).lost);
+        assert!(!new.since(2_000).lost, "tutto il nuovo è nell'anello");
+        assert_eq!(new.since(2_000).events.len(), 40);
     }
 }

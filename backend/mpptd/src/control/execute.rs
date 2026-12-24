@@ -12,6 +12,7 @@ use ampinvt::frame::{Action, ErrorReason, ReadKind, Request, Response};
 use ampinvt::registry::{self, Class};
 
 use super::plan::{Plan, Step, Verify};
+use super::timed;
 use crate::link::bus::{BusError, BusHandle, Direction, Priority};
 use crate::poll::{Poller, SharedStore};
 use crate::store::ActionRow;
@@ -54,6 +55,8 @@ pub struct StepReport {
     pub detail: String,
     /// Riga di `actions`.
     pub action_id: i64,
+    /// Ritorno a tempo scritto prima dell'invio, da confermare con `timed::arm`.
+    pub timed_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +89,7 @@ pub async fn execute(plan: &Plan, run: &Runner<'_>, now: impl Fn() -> i64) -> Re
     let mut steps = Vec::with_capacity(plan.steps.len());
     let mut stopped = false;
     for i in 0..plan.steps.len() {
-        let r = one(plan, i, stopped, true, run, &now).await;
+        let r = one(plan, i, stopped, true, None, run, &now).await;
         stopped |= r.state != StepState::Applied;
         steps.push(r);
     }
@@ -102,17 +105,19 @@ pub async fn execute(plan: &Plan, run: &Runner<'_>, now: impl Fn() -> i64) -> Re
     }
 }
 
-/// Un passo del piano: inviato, saltato (`stopped`: uno precedente non è `applied`) o scaduto (`check_expiry`); in
-/// ogni caso con la sua riga nel registro. Le macro, che attendono, non controllano la scadenza del piano.
+/// Un passo del piano: inviato, saltato (`stopped`: uno precedente non è `applied`), scaduto (`check_expiry`) o
+/// rifiutato all'ultimo momento (`refused`, col motivo); in ogni caso con la sua riga nel registro. Le macro, che attendono, non controllano la scadenza del piano.
 pub(super) async fn one(
     plan: &Plan,
     i: usize,
     stopped: bool,
     check_expiry: bool,
+    refused: Option<String>,
     run: &Runner<'_>,
     now: &impl Fn() -> i64,
 ) -> StepReport {
     let step = &plan.steps[i];
+    let mut timed_id = None;
     let sent = if stopped {
         Sent {
             state: StepState::Skipped,
@@ -127,9 +132,33 @@ pub(super) async fn one(
             observed: None,
             detail: "piano scaduto: non inviato".into(),
         }
+    } else if let Some(detail) = refused {
+        Sent {
+            state: StepState::Failed,
+            rx: None,
+            observed: None,
+            detail,
+        }
     } else {
-        run_step(step, run, now).await
+        // Il ritorno si scrive prima di inviare: se non si può, il comando non parte.
+        match timed::prepare(run.store, plan, step, now()) {
+            Ok(id) => {
+                timed_id = id;
+                run_step(step, run, now).await
+            }
+            Err(e) => Sent {
+                state: StepState::Failed,
+                rx: None,
+                observed: None,
+                detail: format!("ritorno a tempo non salvato: non inviato ({e})"),
+            },
+        }
     };
+    if !matches!(sent.state, StepState::Applied | StepState::Unverified) {
+        if let Some(id) = timed_id.take() {
+            timed::discard(run.store, id);
+        }
+    }
     let action_id = record(plan, i, step, &sent, run, now());
     StepReport {
         key: step.key.clone(),
@@ -138,6 +167,7 @@ pub(super) async fn one(
         observed: sent.observed,
         detail: sent.detail,
         action_id,
+        timed_id,
     }
 }
 

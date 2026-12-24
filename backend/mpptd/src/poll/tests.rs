@@ -185,3 +185,47 @@ async fn day_energy_and_clock_drift_from_sim_midnight() {
     p.step(T0 + 12 * 3600 + 60).await; // 00:01 del giorno dopo
     assert_eq!(p.snapshot(T0 + 12 * 3600 + 60).day_energy_wh, Some(0));
 }
+
+#[tokio::test]
+async fn link_down_ends_the_poller_and_makes_the_cache_stale() {
+    let (a, mut b) = duplex(4096);
+    let mut sim = awake_sim();
+    let elfin = tokio::spawn(async move {
+        let mut req = [0u8; 8];
+        while b.read_exact(&mut req).await.is_ok() {
+            for c in sim.respond(&req).0 {
+                if b.write_all(&c.bytes).await.is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    let (bus, join) = spawn(
+        a,
+        BusConfig {
+            gap: Duration::from_millis(1),
+            response_timeout: Duration::from_millis(150),
+            silent_after: 3,
+            ring: 256,
+        },
+    );
+    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    let p = Poller::new(bus, store, PollConfig::default(), TimeZone::UTC);
+    let mut samples = p.subscribe_samples();
+    let p2 = p.clone();
+    let running = tokio::spawn(async move { p2.run().await });
+    samples.recv().await.unwrap();
+
+    elfin.abort();
+    join.await.unwrap();
+    let now = unix_now();
+    assert!(
+        p.snapshot(now).stale,
+        "col collegamento chiuso la cache è vecchia"
+    );
+    // Il poller lascia il posto a quello della connessione nuova senza attendere l'intervallo a riposo (30 s).
+    tokio::time::timeout(Duration::from_secs(2), running)
+        .await
+        .expect("poller ancora in attesa")
+        .unwrap();
+}

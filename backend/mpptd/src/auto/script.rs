@@ -23,8 +23,9 @@ use serde::{Deserialize, Serialize};
 
 use super::act::{checked_plan, done, execute_plan, guard_state, notifier_call, Done, Env};
 use super::rules::{Condition, Obs, Permissions, Rule, RuleAction, Series, Trigger};
-use crate::control::guard::{self, Site};
+use crate::control::guard::{self, Origin, Site};
 use crate::control::plan::{Ask, Ctx, Plan};
+use crate::control::Refusal;
 use crate::derive;
 use crate::notify::{Notice, Priority};
 use crate::poll::SharedStore;
@@ -444,7 +445,28 @@ pub async fn act(s: &Script, env: &Env<'_>, obs: &Obs, now: i64) -> Vec<Done> {
     }
     if let Some(p) = o.apply {
         let keys: Vec<&str> = p.steps.iter().map(|s| s.key.as_str()).collect();
-        out.push(execute_plan(&format!("apply:{}", keys.join(",")), &p, env, now).await);
+        let what = format!("apply:{}", keys.join(","));
+        let _turn = env.gate.turn().await;
+        // Lo script ha controllato il piano prima del turno: si ricontrolla con il registro di adesso.
+        let checked = match env.settings {
+            Some(settings) => guard::check(
+                &p,
+                &Origin::Automation,
+                &guard_state(env, now),
+                env.site,
+                settings,
+                now,
+                false,
+            ),
+            None => Err(Refusal::new(
+                "stale_settings",
+                "impostazioni (B2) mai lette",
+            )),
+        };
+        out.push(match checked {
+            Ok(()) => execute_plan(&what, &p, env, now).await,
+            Err(r) => done(&what, false, format!("rifiutato: {r}")),
+        });
     }
     if out.is_empty() {
         out.push(done("script", true, "nessuna azione"));

@@ -318,6 +318,7 @@ pub async fn dry_run(p: Principal, State(st): State<AppState>, Path(id): Path<St
             limits: &st.control.limits(),
             site: &st.control.site(),
             tz: &tz,
+            gate: &st.control.gate,
         };
         Inputs::new(&script, &env, &obs, now)
     };

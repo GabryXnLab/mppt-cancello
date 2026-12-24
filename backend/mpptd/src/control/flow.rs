@@ -4,14 +4,19 @@
 //! passo non `applied` ferma tutto: i passi dopo restano `skipped` nel registro. Le attese non scadono con il piano
 //! (vale solo all'avvio): ogni invio ha comunque la sua scadenza sul bus.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use ampinvt::decode::Realtime;
 use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde::Serialize;
 
 use super::execute::{one, Report, Runner, StepState};
+use super::gate::Gate;
+use super::guard::{budgets, State, LOAD_SWITCH_GAP_S};
 use super::plan::Plan;
+use super::timed;
 use crate::auto::rules::Condition;
 use crate::notify::Priority;
 
@@ -49,6 +54,8 @@ pub struct FlowEnv<'a> {
     /// Avviso del passo `notify`: `(priorità, titolo, corpo)`.
     pub notify: &'a (dyn Fn(Priority, &str, &str) + Sync),
     pub tz: &'a TimeZone,
+    /// Turno preso a ogni passo sul regolatore.
+    pub gate: &'a Gate,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +66,41 @@ pub struct Outcome {
     pub state: &'static str,
     /// Una riga per attesa, verifica e avviso, nell'ordine.
     pub notes: Vec<String>,
+}
+
+/// Gli altri piani possono aver agito fra il controllo d'avvio e questo passo: intervallo del carico (non contando i
+/// passi di questa macro, già accettati insieme) e scritture del giorno. Un archivio illeggibile ferma il passo.
+fn recheck(plan: &Plan, i: usize, env: &FlowEnv<'_>, now: i64) -> Option<String> {
+    let midnight = Timestamp::from_second(now)
+        .ok()
+        .and_then(|t| t.to_zoned_datetime(env.tz.clone()).start_of_day().ok())
+        .map_or(now - 86_400, |z| z.timestamp().as_second());
+    let rows = env
+        .run
+        .store
+        .lock()
+        .expect("archivio avvelenato")
+        .actions_since(midnight.min(now - LOAD_SWITCH_GAP_S));
+    let rows = match rows {
+        Ok(r) => r,
+        Err(e) => return Some(format!("registro non letto: non inviato ({e})")),
+    };
+    let mut st = State::default();
+    for r in rows
+        .iter()
+        .filter(|r| r.state == "applied" || r.state == "unverified")
+    {
+        if r.kind == "write" && r.ts >= midnight {
+            *st.writes_today.entry(r.code).or_default() += 1;
+            st.writes_total_today += 1;
+        }
+        if r.plan_id != plan.id && (r.key == "load_off" || r.key == "load_on") {
+            st.last_load_switch = st.last_load_switch.max(Some(r.ts));
+        }
+    }
+    budgets(&plan.steps[i], &st, now, &mut HashMap::new(), &mut 0)
+        .err()
+        .map(|r| format!("non inviato: {r}"))
 }
 
 pub async fn run_flow(
@@ -74,7 +116,13 @@ pub async fn run_flow(
     for item in &flow.items {
         match item {
             Item::Step { index } => {
-                let r = one(plan, *index, stopped, false, env.run, &now).await;
+                let _turn = env.gate.turn().await;
+                let refused = (!stopped)
+                    .then(|| recheck(plan, *index, env, now()))
+                    .flatten();
+                let r = one(plan, *index, stopped, false, refused, env.run, &now).await;
+                // Subito: le attese che seguono non devono spostare (né perdere) il ritorno.
+                timed::arm_step(env.run.store, &plan.steps[*index], &r, now());
                 stopped |= r.state != StepState::Applied;
                 steps.push(r);
             }

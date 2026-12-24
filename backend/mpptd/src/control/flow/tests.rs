@@ -9,6 +9,7 @@ use ampinvt::sim::SimRegulator;
 use super::*;
 use crate::auto::macros::Macro;
 use crate::control::execute::tests::Rig;
+use crate::control::gate::Gate;
 
 const NOW: i64 = 1000;
 
@@ -41,6 +42,7 @@ async fn run(rig: &Rig, steps: &str, with_state: bool) -> (Outcome, Vec<String>,
         realtime: &rt,
         notify: &notify,
         tz: &tz,
+        gate: &Gate::default(),
     };
     let out = run_flow(&plan, &flow, &env, || NOW).await;
     let sent = sent.into_inner().unwrap();
@@ -140,4 +142,103 @@ fn the_flow_serializes_for_the_plan_response() {
         serde_json::json!({"type": "step", "index": 0})
     );
     assert_eq!(j["items"][1]["type"], "wait");
+}
+
+#[tokio::test]
+async fn a_timed_step_arms_its_return_before_the_waits_that_follow() {
+    let rig = Rig::new(None);
+    let steps = r#"[{"type": "command", "key": "block_charge", "duration_s": 60}, {"type": "notify", "title": "dopo"}]"#;
+    let m = Macro::parse(&format!(r#"{{"id": "m", "steps": {steps}}}"#)).unwrap();
+    let (asks, flow) = m.flow();
+    let plan = rig.plan(&asks);
+    let runner = Runner {
+        bus: &rig.bus,
+        store: &rig.store,
+        poller: None,
+        origin: "api",
+    };
+    // Il passo `notify` guarda l'archivio mentre la macro è ancora in corso.
+    let armed_during = Mutex::new(0);
+    let notify = |_p: Priority, _t: &str, _b: &str| {
+        *armed_during.lock().unwrap() = rig.store.lock().unwrap().armed_timed().unwrap().len();
+    };
+    let env = FlowEnv {
+        run: &runner,
+        realtime: &|| None,
+        notify: &notify,
+        tz: &TimeZone::UTC,
+        gate: &Gate::default(),
+    };
+    let out = run_flow(&plan, &flow, &env, || NOW).await;
+    assert_eq!(out.state, "applied", "{out:?}");
+    assert_eq!(*armed_during.lock().unwrap(), 1);
+}
+
+/// Una macro di soli passi, col turno `gate` e senza letture né avvisi.
+async fn run_with_gate(rig: &Rig, plan: &Plan, flow: &MacroFlow, gate: &Gate) -> Outcome {
+    let runner = Runner {
+        bus: &rig.bus,
+        store: &rig.store,
+        poller: None,
+        origin: "api",
+    };
+    let env = FlowEnv {
+        run: &runner,
+        realtime: &|| None,
+        notify: &|_, _, _| {},
+        tz: &TimeZone::UTC,
+        gate,
+    };
+    run_flow(plan, flow, &env, || NOW).await
+}
+
+fn planned(rig: &Rig, steps: &str) -> (Plan, MacroFlow) {
+    let m = Macro::parse(&format!(r#"{{"id": "m", "steps": {steps}}}"#)).unwrap();
+    let (asks, flow) = m.flow();
+    (rig.plan(&asks), flow)
+}
+
+fn sent(rig: &Rig) -> usize {
+    rig.bus
+        .frames()
+        .iter()
+        .filter(|f| f.dir == crate::link::bus::Direction::Tx)
+        .count()
+}
+
+#[tokio::test]
+async fn a_macro_step_waits_for_its_turn() {
+    let rig = Rig::new(None);
+    let (plan, flow) = planned(&rig, &format!("[{LIGHT}]"));
+    let gate = Gate::default();
+    let held = gate.turn().await;
+    let mut run = std::pin::pin!(run_with_gate(&rig, &plan, &flow, &gate));
+    assert!(tokio::time::timeout(Duration::from_millis(200), &mut run)
+        .await
+        .is_err());
+    assert_eq!(sent(&rig), 0, "niente sul bus fuori turno");
+    drop(held);
+    assert_eq!(run.await.state, "applied");
+}
+
+#[tokio::test]
+async fn a_macro_rechecks_the_budget_spent_by_others() {
+    let rig = Rig::new(None);
+    let (plan, flow) = planned(&rig, &format!("[{WRITE}]"));
+    // Dopo il controllo d'avvio altri hanno esaurito le scritture del giorno su quel parametro.
+    let (other, other_flow) = planned(&rig, &format!("[{WRITE}]"));
+    let gate = Gate::default();
+    assert_eq!(
+        run_with_gate(&rig, &other, &other_flow, &gate).await.state,
+        "applied"
+    );
+    let row = rig.rows()[0].clone();
+    for _ in 1..crate::control::guard::WRITES_PER_PARAM_DAY {
+        rig.store.lock().unwrap().insert_action(&row).unwrap();
+    }
+    let before = sent(&rig);
+    let out = run_with_gate(&rig, &plan, &flow, &gate).await;
+    assert_eq!(out.state, "failed", "{out:?}");
+    assert!(out.report.steps[0].detail.contains("budget"), "{out:?}");
+    assert_eq!(sent(&rig), before);
 }

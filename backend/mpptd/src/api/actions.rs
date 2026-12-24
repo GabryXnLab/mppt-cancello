@@ -2,7 +2,7 @@
 //! Il nucleo (piano, guardie, esecuzione, registro) sta in `control`; qui i piani aspettano in memoria, si applicano
 //! una volta sola, e ogni passo esce sullo stream (`action`) e, da `danger` in su, sui canali di notifica.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 
 use ampinvt::registry::{Class, Limits};
@@ -20,13 +20,15 @@ use super::{link_name, AppState};
 use crate::auth::{Principal, Role};
 use crate::control::execute::{execute, Report, Runner};
 use crate::control::flow::MacroFlow;
+use crate::control::gate::Gate;
 use crate::control::guard::{check, Origin, Site, State as GuardState};
 use crate::control::plan::{plan as make_plan, Ask, Ctx, Plan};
 use crate::control::site::{Proposal, SiteChange, SiteSettings};
 use crate::control::{timed, Refusal};
+use crate::link::bus::BusHandle;
 use crate::link::state::Status;
 use crate::notify::{Notice, Priority};
-use crate::poll::unix_now;
+use crate::poll::{unix_now, Poller};
 use crate::store::ActionRow;
 
 /// Un piano scaduto resta in mappa per dare `409 expired` invece di `404`.
@@ -45,8 +47,8 @@ pub(super) struct Entry {
 #[derive(Default)]
 pub struct Control {
     plans: Mutex<HashMap<String, Entry>>,
-    /// Macro in corso (una alla volta per id: il bus è uno solo).
-    running: Mutex<HashSet<String>>,
+    /// Turno sul regolatore e macro in corso, condivisi col motore delle regole.
+    pub gate: Arc<Gate>,
     /// Letta da guardie, piani, automazioni e poller a ogni uso; la scrive solo un piano `site`.
     pub site_settings: Arc<RwLock<SiteSettings>>,
     /// Ultimo `B1` letto da `/device/info`: istante e frame (be-80).
@@ -57,7 +59,7 @@ impl Control {
     pub fn new(site: SiteSettings) -> Self {
         Self {
             plans: Mutex::default(),
-            running: Mutex::default(),
+            gate: Arc::default(),
             site_settings: Arc::new(RwLock::new(site)),
             device_info: Mutex::default(),
         }
@@ -77,34 +79,8 @@ impl Control {
         self.settings().limits()
     }
 
-    /// Segna la macro `id` in corso; `None` se lo è già. Il segno cade quando la guardia esce di scena.
-    fn begin_macro(self: &Arc<Self>, id: &str) -> Option<RunGuard> {
-        self.running
-            .lock()
-            .expect("macro avvelenate")
-            .insert(id.to_owned())
-            .then(|| RunGuard {
-                control: self.clone(),
-                id: id.to_owned(),
-            })
-    }
-
     pub(super) fn plans(&self) -> std::sync::MutexGuard<'_, HashMap<String, Entry>> {
         self.plans.lock().expect("piani avvelenati")
-    }
-}
-
-/// Una macro in corso (`Control::begin_macro`).
-pub(super) struct RunGuard {
-    control: Arc<Control>,
-    id: String,
-}
-
-impl Drop for RunGuard {
-    fn drop(&mut self) {
-        if let Ok(mut r) = self.control.running.lock() {
-            r.remove(&self.id);
-        }
     }
 }
 
@@ -434,6 +410,7 @@ pub(super) async fn apply_at(
     if st.control.plans().get(id).is_some_and(|e| e.site.is_some()) {
         return super::site::apply(st, p, id, &ab, now);
     }
+    let turn = st.control.gate.turn().await;
     let Some(poller) = st.poller() else {
         return refuse(&Refusal::new("link", "nessun collegamento con l'Elfin"));
     };
@@ -479,7 +456,7 @@ pub(super) async fn apply_at(
             return refuse(&r);
         }
         let guard = match &e.plan.flow {
-            Some(f) => match st.control.begin_macro(&f.id) {
+            Some(f) => match st.control.gate.begin_macro(&f.id) {
                 Some(g) => Some(g),
                 None => {
                     return refuse(&Refusal::new(
@@ -499,16 +476,34 @@ pub(super) async fn apply_at(
     if plan.flow.is_some() {
         return super::macros::spawn_run(st, plan, bus, poller, guard);
     }
+    // In un compito suo: se il client si stacca axum lascia cadere l'handler, ma il comando è già sul bus e
+    // registro, ritorno a tempo e avvisi devono arrivare in fondo.
+    let st = st.clone();
+    let task = tokio::spawn(async move {
+        let _turn = turn;
+        run_plan(&st, &plan, &bus, &poller).await
+    });
+    task.await.unwrap_or_else(|e| {
+        problem_code(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "errore interno",
+            "apply",
+            &e.to_string(),
+        )
+    })
+}
+
+async fn run_plan(st: &AppState, plan: &Plan, bus: &BusHandle, poller: &Poller) -> Response {
     let run = Runner {
-        bus: &bus,
+        bus,
         store: &st.store,
-        poller: Some(&poller),
+        poller: Some(poller),
         origin: "api",
     };
-    let report = execute(&plan, &run, unix_now).await;
-    let armed = timed::arm(&st.store, &plan, &report, unix_now());
-    publish(st, &plan, &report);
-    notify(st, &plan, &report);
+    let report = execute(plan, &run, unix_now).await;
+    let armed = timed::arm(&st.store, plan, &report, unix_now());
+    publish(st, plan, &report);
+    notify(st, plan, &report);
     Json(json!({
         "plan_id": plan.id,
         "state": report.state.as_str(),
