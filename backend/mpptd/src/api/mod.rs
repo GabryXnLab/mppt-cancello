@@ -14,6 +14,7 @@ mod notify;
 pub mod openapi;
 mod profiles;
 mod read;
+mod reject;
 mod rules;
 mod scripts;
 mod site;
@@ -289,5 +290,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/automation/pause", post(rules::pause))
         .route("/api/v1/automation/resume", post(rules::resume))
         .fallback(not_found)
+        .layer(axum::middleware::from_fn(reject::drain_rejected))
         .with_state(state)
 }
