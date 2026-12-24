@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use super::execute::{one, Report, Runner, StepState};
 use super::plan::Plan;
+use super::timed;
 use crate::auto::rules::Condition;
 use crate::notify::Priority;
 
@@ -75,6 +76,8 @@ pub async fn run_flow(
         match item {
             Item::Step { index } => {
                 let r = one(plan, *index, stopped, false, env.run, &now).await;
+                // Subito: le attese che seguono non devono spostare (né perdere) il ritorno.
+                timed::arm_step(env.run.store, plan, &plan.steps[*index], &r, now());
                 stopped |= r.state != StepState::Applied;
                 steps.push(r);
             }

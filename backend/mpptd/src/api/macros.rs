@@ -20,7 +20,7 @@ use crate::auto::macros::Macro;
 use crate::control::execute::Runner;
 use crate::control::flow::{run_flow, FlowEnv, Item};
 use crate::control::plan::{plan as make_plan, Ctx, Plan};
-use crate::control::{timed, Refusal};
+use crate::control::Refusal;
 use crate::link::bus::BusHandle;
 use crate::notify::{Notice, Priority};
 use crate::poll::{unix_now, Poller};
@@ -393,7 +393,6 @@ async fn finish(st: &AppState, plan: &Plan, bus: &BusHandle, poller: &Poller) {
         tz: &tz,
     };
     let out = run_flow(plan, flow, &env, unix_now).await;
-    timed::arm(&st.store, plan, &out.report, unix_now());
     publish(st, plan, &out.report);
     notify_plan(st, plan, &out.report);
     let row = RunRow {

@@ -392,7 +392,6 @@ async fn run_macro(rule: &Rule, name: &str, env: &Env<'_>, now: i64) -> Done {
         unix_now,
     )
     .await;
-    timed::arm(env.store, &p, &out.report, unix_now());
     Done {
         what,
         ok: out.state == "applied",

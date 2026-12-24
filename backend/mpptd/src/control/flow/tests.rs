@@ -141,3 +141,32 @@ fn the_flow_serializes_for_the_plan_response() {
     );
     assert_eq!(j["items"][1]["type"], "wait");
 }
+
+#[tokio::test]
+async fn a_timed_step_arms_its_return_before_the_waits_that_follow() {
+    let rig = Rig::new(None);
+    let steps = r#"[{"type": "command", "key": "block_charge", "duration_s": 60}, {"type": "notify", "title": "dopo"}]"#;
+    let m = Macro::parse(&format!(r#"{{"id": "m", "steps": {steps}}}"#)).unwrap();
+    let (asks, flow) = m.flow();
+    let plan = rig.plan(&asks);
+    let runner = Runner {
+        bus: &rig.bus,
+        store: &rig.store,
+        poller: None,
+        origin: "api",
+    };
+    // Il passo `notify` guarda l'archivio mentre la macro è ancora in corso.
+    let armed_during = Mutex::new(0);
+    let notify = |_p: Priority, _t: &str, _b: &str| {
+        *armed_during.lock().unwrap() = rig.store.lock().unwrap().armed_timed().unwrap().len();
+    };
+    let env = FlowEnv {
+        run: &runner,
+        realtime: &|| None,
+        notify: &notify,
+        tz: &TimeZone::UTC,
+    };
+    let out = run_flow(&plan, &flow, &env, || NOW).await;
+    assert_eq!(out.state, "applied", "{out:?}");
+    assert_eq!(*armed_during.lock().unwrap(), 1);
+}
