@@ -55,6 +55,16 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Chiude senza ritorno le azioni in attesa su `key`, tranne `keep`.
+    pub fn supersede_timed(&self, key: &str, keep: i64, detail: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE timed_actions SET state = 'reverted', detail = ?3 \
+             WHERE key = ?1 AND id <> ?2 AND state = 'armed'",
+            (key, keep, detail),
+        )?;
+        Ok(())
+    }
+
     /// Le azioni ancora da riportare indietro, dalla scadenza più vicina.
     pub fn armed_timed(&self) -> Result<Vec<TimedRow>, StoreError> {
         let mut st = self.conn.prepare(&format!(
@@ -91,7 +101,7 @@ impl Store {
     ) -> Result<(), StoreError> {
         self.conn.execute(
             "UPDATE timed_actions SET state = ?2, attempts = attempts + 1, last_try = ?3, detail = ?4 \
-             WHERE id = ?1",
+             WHERE id = ?1 AND state = 'armed'",
             (id, state, ts, detail),
         )?;
         Ok(())

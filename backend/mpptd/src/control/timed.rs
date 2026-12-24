@@ -11,7 +11,7 @@ use std::time::Duration;
 use ampinvt::frame::{Action, Request};
 use ampinvt::registry;
 
-use super::execute::{execute, Report, Runner, StepState};
+use super::execute::{execute, Report, Runner, StepReport, StepState};
 use super::plan::{Plan, Requires, Step, Verify, PLAN_TTL_S};
 use serde_json::{json, Value};
 
@@ -45,34 +45,52 @@ pub fn revert_key(key: &str) -> Option<&'static str> {
     }
 }
 
-/// Dopo `execute`: arma il ritorno di ogni passo a tempo che il regolatore può aver eseguito (`applied` o `unverified`:
-/// l'eco c'è stata, l'effetto forse sì). Restituisce gli id di `timed_actions`.
+/// Dopo `execute`: arma il ritorno di ogni passo a tempo. Restituisce gli id di `timed_actions`.
 pub fn arm(store: &SharedStore, plan: &Plan, report: &Report, now: i64) -> Vec<i64> {
-    let st = store.lock().expect("archivio avvelenato");
     plan.steps
         .iter()
         .zip(&report.steps)
-        .filter(|(_, r)| matches!(r.state, StepState::Applied | StepState::Unverified))
-        .filter_map(|(s, _)| Some((s, s.duration_s?, revert_key(&s.key)?)))
-        .filter_map(|(s, d, rev)| {
-            let row = TimedRow {
-                id: 0,
-                plan_id: plan.id.clone(),
-                actor: plan.actor.clone(),
-                key: s.key.clone(),
-                revert_key: rev.into(),
-                started: now,
-                due: now + d,
-                state: "armed".into(),
-                attempts: 0,
-                last_try: None,
-                detail: String::new(),
-            };
-            st.insert_timed(&row)
-                .map_err(|e| eprintln!("azione a tempo non armata: {e}"))
-                .ok()
-        })
+        .filter_map(|(s, r)| arm_step(store, plan, s, r, now))
         .collect()
+}
+
+/// Arma il ritorno di un passo a tempo che il regolatore può aver eseguito (`applied` o `unverified`: l'eco c'è stata,
+/// l'effetto forse sì). Il ritorno sostituisce quelli in attesa per lo stesso comando: vale l'ultima durata chiesta,
+/// una scadenza più vecchia non annulla il comando nuovo.
+pub fn arm_step(
+    store: &SharedStore,
+    plan: &Plan,
+    step: &Step,
+    report: &StepReport,
+    now: i64,
+) -> Option<i64> {
+    if !matches!(report.state, StepState::Applied | StepState::Unverified) {
+        return None;
+    }
+    let (d, rev) = (step.duration_s?, revert_key(&step.key)?);
+    let row = TimedRow {
+        id: 0,
+        plan_id: plan.id.clone(),
+        actor: plan.actor.clone(),
+        key: step.key.clone(),
+        revert_key: rev.into(),
+        started: now,
+        due: now + d,
+        state: "armed".into(),
+        attempts: 0,
+        last_try: None,
+        detail: String::new(),
+    };
+    let st = store.lock().expect("archivio avvelenato");
+    let id = st
+        .insert_timed(&row)
+        .map_err(|e| eprintln!("azione a tempo non armata: {e}"))
+        .ok()?;
+    let why = format!("sostituita dall'azione a tempo {id}: ritorno non inviato");
+    if let Err(e) = st.supersede_timed(&step.key, id, &why) {
+        eprintln!("azioni a tempo precedenti non chiuse: {e}");
+    }
+    Some(id)
 }
 
 /// Piano di un solo passo per il ritorno: non passa dalle guardie (rimette lo stato sicuro).

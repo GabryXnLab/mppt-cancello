@@ -248,3 +248,23 @@ async fn timed_states_for_the_ui_and_action_events() {
     assert_eq!(api_state(&t), "returned");
     assert_eq!(store.lock().unwrap().timed_list(10).unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn timed_a_newer_command_is_not_undone_by_the_older_return() {
+    let sim: Sim = Arc::default();
+    let bus = bus_to(&sim);
+    let store = mem_store();
+    let first = block_for(&sim, &bus, &store, 300).await;
+    let second = block_for(&sim, &bus, &store, 1800).await;
+
+    assert!(tick(&store, Some(&bus), NOW + 300).await.is_empty());
+    assert!(blocked(&sim), "vale l'ultima durata chiesta");
+    {
+        let st = store.lock().unwrap();
+        let armed: Vec<i64> = st.armed_timed().unwrap().iter().map(|t| t.id).collect();
+        assert_eq!(armed, [second]);
+        assert!(st.timed(first).unwrap().detail.contains("sostituita"));
+    }
+    assert!(tick(&store, Some(&bus), NOW + 1800).await.is_empty());
+    assert!(!blocked(&sim));
+}
