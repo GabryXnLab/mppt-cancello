@@ -174,6 +174,7 @@ pub fn decode_b3(f: &[u8]) -> Result<Realtime, DecodeError> {
 }
 
 /// Fascia oraria: ora e minuto da quattro cifre, una per byte.
+/// Se un byte non è una cifra (0-9) il campo vale `u8::MAX`: mai un orario plausibile inventato.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Time {
     pub hour: u8,
@@ -182,9 +183,16 @@ pub struct Time {
 
 impl Time {
     fn from_digits(d: &[u8]) -> Self {
+        let two = |t: u8, u: u8| {
+            if t > 9 || u > 9 {
+                u8::MAX
+            } else {
+                t * 10 + u
+            }
+        };
         Self {
-            hour: d[0] * 10 + d[1],
-            minute: d[2] * 10 + d[3],
+            hour: two(d[0], d[1]),
+            minute: two(d[2], d[3]),
         }
     }
 }
