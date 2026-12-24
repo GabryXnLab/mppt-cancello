@@ -14,6 +14,7 @@ pub mod metrics;
 pub mod notify;
 pub mod poll;
 pub mod serve;
+pub mod server;
 #[cfg(test)]
 #[path = "sicurezza_tests.rs"]
 mod sicurezza;
