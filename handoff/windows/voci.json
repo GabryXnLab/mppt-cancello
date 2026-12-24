@@ -1,0 +1,26 @@
+[
+ {
+  "id": "WIN-01",
+  "descrizione": "Controllo di compilazione per x86_64-pc-windows-gnu (da ohos o CI, non su nexus-core) e elenco dei primi errori con file:riga. mpptd come processo utente.",
+  "prova": "esito in docs/WINDOWS.md: «compila» o primo errore per crate",
+  "passes": false
+ },
+ {
+  "id": "WIN-02",
+  "descrizione": "Livello per piattaforma minimo per i punti Unix trovati in WIN-01 (cfg o modulo piccolo), Linux invariato.",
+  "prova": "stessi test verdi su Linux; check Windows verde (dichiarare «compila»)",
+  "passes": false
+ },
+ {
+  "id": "WIN-03",
+  "descrizione": "Test su Windows: job `windows-latest` manuale con i test del nucleo; i test solo Unix con cfg e motivo.",
+  "prova": "un giro verde con numero di test in docs/tests/ prima di scrivere «funziona»",
+  "passes": false
+ },
+ {
+  "id": "WIN-04",
+  "descrizione": "Stato nel CLAUDE.md e in docs/WINDOWS.md (compila/provato con data); installazione e aggiornamento solo se il progetto è un'app o una CLI.",
+  "prova": "docs aggiornati, verify verde",
+  "passes": false
+ }
+]

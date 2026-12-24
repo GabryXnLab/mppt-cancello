@@ -1,0 +1,4 @@
+# Test esclusi su Windows vero (kit/prova-windows.sh): un nome per riga, `--skip` per sottostringa. Letti il 2026-12-23.
+# Gli ascolti nei test sono su loopback (porte effimere); notifiche verso ricevitori locali o canali non configurati.
+# Usa 0.0.0.0:2502 (oggi solo parsing del rifiuto): escluso per la regola sul PC senza firewall.
+demo_refuses_listener_login_and_production_archive
