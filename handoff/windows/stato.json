@@ -1,1 +1,1 @@
-{"stato": "continua", "voce": "WIN-01", "motivo": "handoff aperto, prima voce da fare", "evidenza": "voci.json"}
+{"stato": "continua", "voce": "WIN-03", "motivo": "WIN-01 e WIN-02 chiuse (compila per windows-gnu, test sotto wine); WIN-03/04 richiedono Windows vero (bonini-net)", "evidenza": "docs/WINDOWS.md"}
