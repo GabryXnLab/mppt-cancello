@@ -159,6 +159,7 @@ pub async fn run(cfg: Config) -> Result<(), String> {
         Some(notifier.clone()),
         tz.clone(),
         control.site_settings.clone(),
+        control.gate.clone(),
     ));
     let m = tokio::spawn(crate::store::maintain::run(store.clone(), tz));
     let jwt = match (cfg.hestia_issuer, cfg.jwks_url) {

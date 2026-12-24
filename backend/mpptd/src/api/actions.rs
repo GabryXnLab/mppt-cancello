@@ -2,7 +2,7 @@
 //! Il nucleo (piano, guardie, esecuzione, registro) sta in `control`; qui i piani aspettano in memoria, si applicano
 //! una volta sola, e ogni passo esce sullo stream (`action`) e, da `danger` in su, sui canali di notifica.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 
 use ampinvt::registry::{Class, Limits};
@@ -20,6 +20,7 @@ use super::{link_name, AppState};
 use crate::auth::{Principal, Role};
 use crate::control::execute::{execute, Report, Runner};
 use crate::control::flow::MacroFlow;
+use crate::control::gate::Gate;
 use crate::control::guard::{check, Origin, Site, State as GuardState};
 use crate::control::plan::{plan as make_plan, Ask, Ctx, Plan};
 use crate::control::site::{Proposal, SiteChange, SiteSettings};
@@ -46,10 +47,8 @@ pub(super) struct Entry {
 #[derive(Default)]
 pub struct Control {
     plans: Mutex<HashMap<String, Entry>>,
-    /// Un apply alla volta: le guardie (bilanci, intervallo del carico) leggono il registro dopo il precedente.
-    applying: Arc<tokio::sync::Mutex<()>>,
-    /// Macro in corso (una alla volta per id: il bus è uno solo).
-    running: Mutex<HashSet<String>>,
+    /// Turno sul regolatore e macro in corso, condivisi col motore delle regole.
+    pub gate: Arc<Gate>,
     /// Letta da guardie, piani, automazioni e poller a ogni uso; la scrive solo un piano `site`.
     pub site_settings: Arc<RwLock<SiteSettings>>,
     /// Ultimo `B1` letto da `/device/info`: istante e frame (be-80).
@@ -60,8 +59,7 @@ impl Control {
     pub fn new(site: SiteSettings) -> Self {
         Self {
             plans: Mutex::default(),
-            applying: Arc::default(),
-            running: Mutex::default(),
+            gate: Arc::default(),
             site_settings: Arc::new(RwLock::new(site)),
             device_info: Mutex::default(),
         }
@@ -81,34 +79,8 @@ impl Control {
         self.settings().limits()
     }
 
-    /// Segna la macro `id` in corso; `None` se lo è già. Il segno cade quando la guardia esce di scena.
-    fn begin_macro(self: &Arc<Self>, id: &str) -> Option<RunGuard> {
-        self.running
-            .lock()
-            .expect("macro avvelenate")
-            .insert(id.to_owned())
-            .then(|| RunGuard {
-                control: self.clone(),
-                id: id.to_owned(),
-            })
-    }
-
     pub(super) fn plans(&self) -> std::sync::MutexGuard<'_, HashMap<String, Entry>> {
         self.plans.lock().expect("piani avvelenati")
-    }
-}
-
-/// Una macro in corso (`Control::begin_macro`).
-pub(super) struct RunGuard {
-    control: Arc<Control>,
-    id: String,
-}
-
-impl Drop for RunGuard {
-    fn drop(&mut self) {
-        if let Ok(mut r) = self.control.running.lock() {
-            r.remove(&self.id);
-        }
     }
 }
 
@@ -438,7 +410,7 @@ pub(super) async fn apply_at(
     if st.control.plans().get(id).is_some_and(|e| e.site.is_some()) {
         return super::site::apply(st, p, id, &ab, now);
     }
-    let turn = st.control.applying.clone().lock_owned().await;
+    let turn = st.control.gate.turn().await;
     let Some(poller) = st.poller() else {
         return refuse(&Refusal::new("link", "nessun collegamento con l'Elfin"));
     };
@@ -484,7 +456,7 @@ pub(super) async fn apply_at(
             return refuse(&r);
         }
         let guard = match &e.plan.flow {
-            Some(f) => match st.control.begin_macro(&f.id) {
+            Some(f) => match st.control.gate.begin_macro(&f.id) {
                 Some(g) => Some(g),
                 None => {
                     return refuse(&Refusal::new(

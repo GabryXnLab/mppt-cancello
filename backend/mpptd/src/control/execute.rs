@@ -89,7 +89,7 @@ pub async fn execute(plan: &Plan, run: &Runner<'_>, now: impl Fn() -> i64) -> Re
     let mut steps = Vec::with_capacity(plan.steps.len());
     let mut stopped = false;
     for i in 0..plan.steps.len() {
-        let r = one(plan, i, stopped, true, run, &now).await;
+        let r = one(plan, i, stopped, true, None, run, &now).await;
         stopped |= r.state != StepState::Applied;
         steps.push(r);
     }
@@ -105,13 +105,14 @@ pub async fn execute(plan: &Plan, run: &Runner<'_>, now: impl Fn() -> i64) -> Re
     }
 }
 
-/// Un passo del piano: inviato, saltato (`stopped`: uno precedente non è `applied`) o scaduto (`check_expiry`); in
-/// ogni caso con la sua riga nel registro. Le macro, che attendono, non controllano la scadenza del piano.
+/// Un passo del piano: inviato, saltato (`stopped`: uno precedente non è `applied`), scaduto (`check_expiry`) o
+/// rifiutato all'ultimo momento (`refused`, col motivo); in ogni caso con la sua riga nel registro. Le macro, che attendono, non controllano la scadenza del piano.
 pub(super) async fn one(
     plan: &Plan,
     i: usize,
     stopped: bool,
     check_expiry: bool,
+    refused: Option<String>,
     run: &Runner<'_>,
     now: &impl Fn() -> i64,
 ) -> StepReport {
@@ -130,6 +131,13 @@ pub(super) async fn one(
             rx: None,
             observed: None,
             detail: "piano scaduto: non inviato".into(),
+        }
+    } else if let Some(detail) = refused {
+        Sent {
+            state: StepState::Failed,
+            rx: None,
+            observed: None,
+            detail,
         }
     } else {
         // Il ritorno si scrive prima di inviare: se non si può, il comando non parte.

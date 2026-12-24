@@ -3,6 +3,7 @@
 
 pub mod execute;
 pub mod flow;
+pub mod gate;
 pub mod guard;
 pub mod plan;
 pub mod profile;

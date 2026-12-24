@@ -12,6 +12,7 @@ use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
 
 use super::*;
 use crate::auto::engine::Engine;
+use crate::control::gate::Gate;
 use crate::link::bus::{spawn, BusConfig, BusHandle, Direction};
 use crate::notify::Notifier;
 use crate::store::Store;
@@ -26,6 +27,7 @@ struct Rig {
     limits: Limits,
     site: Site,
     tz: TimeZone,
+    gate: Arc<Gate>,
 }
 
 impl Rig {
@@ -62,6 +64,7 @@ impl Rig {
             limits: Limits::default(),
             site: Site::default(),
             tz: TimeZone::get("Europe/Rome").unwrap(),
+            gate: Arc::default(),
         }
     }
 
@@ -81,6 +84,7 @@ impl Rig {
             limits: &self.limits,
             site: &self.site,
             tz: &self.tz,
+            gate: &self.gate,
         }
     }
 
@@ -359,4 +363,24 @@ async fn script_replicates_a_rule_in_the_engine() {
         .unwrap()
         .is_empty());
     assert_eq!(rig.tx(), 0);
+}
+
+#[tokio::test]
+async fn script_apply_waits_for_the_shared_turn() {
+    let rig = Rig::new();
+    let s = rig.settings();
+    let sc = script(
+        r#"apply(plan(#{type: "command", key: "backlight"}));"#,
+        r#"{"may_command": true}"#,
+    );
+    let (env, o) = (rig.env(&s), obs(1250));
+    let held = rig.gate.turn().await;
+    let mut run = std::pin::pin!(super::act(&sc, &env, &o, NOW));
+    assert!(tokio::time::timeout(Duration::from_secs(1), &mut run)
+        .await
+        .is_err());
+    assert_eq!(rig.tx(), 0, "niente sul bus fuori turno");
+    drop(held);
+    let out = run.await;
+    assert!(out[0].ok, "{out:?}");
 }

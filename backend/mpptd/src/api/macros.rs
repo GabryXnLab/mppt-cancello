@@ -13,12 +13,13 @@ use axum::Json;
 use jiff::tz::TimeZone;
 use serde_json::{json, Map, Value};
 
-use super::actions::{create_flow, notify as notify_plan, plan_json, publish, refuse, RunGuard};
+use super::actions::{create_flow, notify as notify_plan, plan_json, publish, refuse};
 use super::{problem, AppState};
 use crate::auth::{Principal, Role};
 use crate::auto::macros::Macro;
 use crate::control::execute::Runner;
 use crate::control::flow::{run_flow, FlowEnv, Item};
+use crate::control::gate::RunGuard;
 use crate::control::plan::{plan as make_plan, Ctx, Plan};
 use crate::control::Refusal;
 use crate::link::bus::BusHandle;
@@ -391,6 +392,7 @@ async fn finish(st: &AppState, plan: &Plan, bus: &BusHandle, poller: &Poller) {
         realtime: &realtime,
         notify: &notify,
         tz: &tz,
+        gate: &st.control.gate,
     };
     let out = run_flow(plan, flow, &env, unix_now).await;
     publish(st, plan, &out.report);

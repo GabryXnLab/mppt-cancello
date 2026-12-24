@@ -12,6 +12,7 @@ use tokio::sync::broadcast::error::TryRecvError;
 use super::act::{act, Done, Env};
 use super::rules::{decide, Decision, Obs, Rule, RuleState};
 use super::script::{self, Script};
+use crate::control::gate::Gate;
 use crate::control::site::SiteSettings;
 use crate::link::state::{Link, LinkEvent};
 use crate::notify::Notifier;
@@ -164,6 +165,7 @@ pub async fn run(
     notifier: Option<Arc<Notifier>>,
     tz: TimeZone,
     site_settings: Arc<RwLock<SiteSettings>>,
+    gate: Arc<Gate>,
 ) {
     let mut engine = Engine::default();
     let mut rx = link.subscribe();
@@ -228,6 +230,7 @@ pub async fn run(
             limits: &limits,
             site: &site,
             tz: &tz,
+            gate: &gate,
         };
         engine.round(&obs, &events, &env, now).await;
     }

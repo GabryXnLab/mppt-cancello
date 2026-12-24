@@ -200,35 +200,48 @@ pub fn check(
                 ));
             }
         }
-        if switches_load(s)
-            && st
-                .last_load_switch
-                .is_some_and(|t| now - t < LOAD_SWITCH_GAP_S)
-        {
+        budgets(s, st, now, &mut per_code, &mut total)?;
+    }
+    Ok(())
+}
+
+/// Ciò che gli altri piani consumano: intervallo del carico e scritture del giorno. `per_code` e `total` contano le
+/// scritture dei passi già visti dello stesso piano. Le macro lo richiamano a ogni passo.
+pub fn budgets(
+    s: &Step,
+    st: &State,
+    now: i64,
+    per_code: &mut HashMap<u8, u32>,
+    total: &mut u32,
+) -> Result<(), Refusal> {
+    if switches_load(s)
+        && st
+            .last_load_switch
+            .is_some_and(|t| now - t < LOAD_SWITCH_GAP_S)
+    {
+        return Err(Refusal::new(
+            "load_gap",
+            format!(
+                "{}: meno di {LOAD_SWITCH_GAP_S} s dall'ultima commutazione del carico",
+                s.key
+            ),
+        ));
+    }
+    if let Request::Write(w) = s.request {
+        let n = per_code.entry(w.code()).or_default();
+        *n += 1;
+        *total += 1;
+        if st.writes_today.get(&w.code()).copied().unwrap_or(0) + *n > WRITES_PER_PARAM_DAY {
             return Err(Refusal::new(
-                "load_gap",
-                format!(
-                    "{}: meno di {LOAD_SWITCH_GAP_S} s dall'ultima commutazione del carico",
-                    s.key
-                ),
+                "budget",
+                format!("{}: già {WRITES_PER_PARAM_DAY} scritture oggi", s.key),
             ));
         }
-        if let Request::Write(w) = s.request {
-            let n = per_code.entry(w.code()).or_default();
-            *n += 1;
-            total += 1;
-            if st.writes_today.get(&w.code()).copied().unwrap_or(0) + *n > WRITES_PER_PARAM_DAY {
-                return Err(Refusal::new(
-                    "budget",
-                    format!("{}: già {WRITES_PER_PARAM_DAY} scritture oggi", s.key),
-                ));
-            }
-            if st.writes_total_today + total > WRITES_TOTAL_DAY {
-                return Err(Refusal::new(
-                    "budget",
-                    format!("già {WRITES_TOTAL_DAY} scritture oggi in tutto"),
-                ));
-            }
+        if st.writes_total_today + *total > WRITES_TOTAL_DAY {
+            return Err(Refusal::new(
+                "budget",
+                format!("già {WRITES_TOTAL_DAY} scritture oggi in tutto"),
+            ));
         }
     }
     Ok(())
