@@ -26,6 +26,7 @@ Prova del lotto: `cd backend && scripts/verifica.sh` (fmt, clippy `-D warnings`,
 - Un'azione a tempo sostituita risulta `returned` in `/timed` col motivo in `detail`; per pochi secondi `/timed` mostra `armed` un comando ancora in volo.
 - Regole/script: `action.*` con comando si richiama da sola (si ferma al bilancio di 3, ma lo consuma per tutte); `api/scripts.rs` `put` legge e scrive (un `disable` concorrente si perde); `replay` non vede i buchi fra campioni; `settings()` negli script non dà l'età di `B2`; script in fila (fino a 200 ms l'uno), nessun massimo di azioni per regola.
 - Parser: un falso inizio `01 B1` nel rumore costa un timeout; checksum a 8 bit (1 errore su 256 può passare); fasce con orario impossibile (29:00) passano come le dice il frame.
+- HTTP: uno stream SSE aperto (serve un token) e mai letto tiene il posto finché i buffer non si riempiono, ben oltre 30 s.
 - HTTP: SIGTERM con uno stream SSE aperto aspetta finché Podman non uccide il processo (10 s): **già così nella versione viva** (`axum::serve`), i ritorni a tempo sono nell'archivio e ripartono; corpo lentissimo con token valido ora scade a 30 s, non misurato dietro nginx; un rifiuto con corpo incompleto attende fino a 2 s.
 - Windows: WIN-03 (test su Windows vero) e WIN-04 aperte; `handoff/windows/` dice dove riprendere. Il `ConnectionReset` visto sotto wine su `sicurezza_senza_token_…` (1 giro su 9) ha una causa plausibile (hyper chiude con corpo non letto, ipotesi confermata su Linux con 6 MiB) corretta da `api/reject.rs`, ma su Windows vero non è provata.
 
