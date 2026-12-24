@@ -12,6 +12,7 @@ use ampinvt::frame::{Action, ErrorReason, ReadKind, Request, Response};
 use ampinvt::registry::{self, Class};
 
 use super::plan::{Plan, Step, Verify};
+use super::timed;
 use crate::link::bus::{BusError, BusHandle, Direction, Priority};
 use crate::poll::{Poller, SharedStore};
 use crate::store::ActionRow;
@@ -54,6 +55,8 @@ pub struct StepReport {
     pub detail: String,
     /// Riga di `actions`.
     pub action_id: i64,
+    /// Ritorno a tempo scritto prima dell'invio, da confermare con `timed::arm`.
+    pub timed_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +116,7 @@ pub(super) async fn one(
     now: &impl Fn() -> i64,
 ) -> StepReport {
     let step = &plan.steps[i];
+    let mut timed_id = None;
     let sent = if stopped {
         Sent {
             state: StepState::Skipped,
@@ -128,8 +132,25 @@ pub(super) async fn one(
             detail: "piano scaduto: non inviato".into(),
         }
     } else {
-        run_step(step, run, now).await
+        // Il ritorno si scrive prima di inviare: se non si può, il comando non parte.
+        match timed::prepare(run.store, plan, step, now()) {
+            Ok(id) => {
+                timed_id = id;
+                run_step(step, run, now).await
+            }
+            Err(e) => Sent {
+                state: StepState::Failed,
+                rx: None,
+                observed: None,
+                detail: format!("ritorno a tempo non salvato: non inviato ({e})"),
+            },
+        }
     };
+    if !matches!(sent.state, StepState::Applied | StepState::Unverified) {
+        if let Some(id) = timed_id.take() {
+            timed::discard(run.store, id);
+        }
+    }
     let action_id = record(plan, i, step, &sent, run, now());
     StepReport {
         key: step.key.clone(),
@@ -138,6 +159,7 @@ pub(super) async fn one(
         observed: sent.observed,
         detail: sent.detail,
         action_id,
+        timed_id,
     }
 }
 

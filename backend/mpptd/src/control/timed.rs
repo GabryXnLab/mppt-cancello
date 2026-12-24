@@ -19,7 +19,7 @@ use crate::events::Hub;
 use crate::link::bus::BusHandle;
 use crate::link::state::Link;
 use crate::poll::SharedStore;
-use crate::store::TimedRow;
+use crate::store::{StoreError, TimedRow};
 
 /// Intervallo fra due tentativi di ritorno (e fra due avvisi urgenti).
 pub const RETRY_S: i64 = 60;
@@ -45,29 +45,17 @@ pub fn revert_key(key: &str) -> Option<&'static str> {
     }
 }
 
-/// Dopo `execute`: arma il ritorno di ogni passo a tempo. Restituisce gli id di `timed_actions`.
-pub fn arm(store: &SharedStore, plan: &Plan, report: &Report, now: i64) -> Vec<i64> {
-    plan.steps
-        .iter()
-        .zip(&report.steps)
-        .filter_map(|(s, r)| arm_step(store, plan, s, r, now))
-        .collect()
-}
-
-/// Arma il ritorno di un passo a tempo che il regolatore può aver eseguito (`applied` o `unverified`: l'eco c'è stata,
-/// l'effetto forse sì). Il ritorno sostituisce quelli in attesa per lo stesso comando: vale l'ultima durata chiesta,
-/// una scadenza più vecchia non annulla il comando nuovo.
-pub fn arm_step(
+/// Scrive il ritorno di un passo a tempo **prima** dell'invio, così un riavvio a metà non lo perde. `None` per i
+/// passi senza ritorno.
+pub(super) fn prepare(
     store: &SharedStore,
     plan: &Plan,
     step: &Step,
-    report: &StepReport,
     now: i64,
-) -> Option<i64> {
-    if !matches!(report.state, StepState::Applied | StepState::Unverified) {
-        return None;
-    }
-    let (d, rev) = (step.duration_s?, revert_key(&step.key)?);
+) -> Result<Option<i64>, StoreError> {
+    let (Some(d), Some(rev)) = (step.duration_s, revert_key(&step.key)) else {
+        return Ok(None);
+    };
     let row = TimedRow {
         id: 0,
         plan_id: plan.id.clone(),
@@ -75,17 +63,43 @@ pub fn arm_step(
         key: step.key.clone(),
         revert_key: rev.into(),
         started: now,
-        due: now + d,
-        state: "armed".into(),
+        due: now.saturating_add(d),
+        state: "sending".into(),
         attempts: 0,
         last_try: None,
         detail: String::new(),
     };
     let st = store.lock().expect("archivio avvelenato");
-    let id = st
-        .insert_timed(&row)
-        .map_err(|e| eprintln!("azione a tempo non armata: {e}"))
-        .ok()?;
+    st.insert_sending(&row).map(Some)
+}
+
+/// Toglie il ritorno preparato per un comando che il regolatore non ha eseguito.
+pub(super) fn discard(store: &SharedStore, id: i64) {
+    if let Err(e) = store.lock().expect("archivio avvelenato").drop_sending(id) {
+        eprintln!("ritorno preparato {id} non tolto: {e}");
+    }
+}
+
+/// Dopo `execute`: arma il ritorno di ogni passo a tempo. Restituisce gli id di `timed_actions`.
+pub fn arm(store: &SharedStore, plan: &Plan, report: &Report, now: i64) -> Vec<i64> {
+    plan.steps
+        .iter()
+        .zip(&report.steps)
+        .filter_map(|(s, r)| arm_step(store, s, r, now))
+        .collect()
+}
+
+/// Conferma il ritorno preparato di un passo a tempo che il regolatore può aver eseguito (`applied` o `unverified`:
+/// l'eco c'è stata, l'effetto forse sì). Il ritorno sostituisce quelli in attesa per lo stesso comando: vale l'ultima
+/// durata chiesta, una scadenza più vecchia non annulla il comando nuovo.
+pub fn arm_step(store: &SharedStore, step: &Step, report: &StepReport, now: i64) -> Option<i64> {
+    let (id, d) = (report.timed_id?, step.duration_s?);
+    let st = store.lock().expect("archivio avvelenato");
+    if let Err(e) = st.confirm_timed(id, now, now.saturating_add(d)) {
+        // La riga resta `sending`: la arma il prossimo avvio.
+        eprintln!("azione a tempo non armata: {e}");
+        return None;
+    }
     let why = format!("sostituita dall'azione a tempo {id}: ritorno non inviato");
     if let Err(e) = st.supersede_timed(&step.key, id, &why) {
         eprintln!("azioni a tempo precedenti non chiuse: {e}");
@@ -233,6 +247,9 @@ fn armed_map(store: &SharedStore) -> HashMap<i64, TimedRow> {
 /// Ogni cambio di stato (armata da API, macro o automazione; ritorno riuscito o fallito) è un evento `action`.
 pub async fn run(link: Arc<Link>, store: SharedStore, hub: Hub, alert: impl Fn(Alert)) {
     let mut known: HashMap<i64, TimedRow> = HashMap::new();
+    if let Err(e) = store.lock().expect("archivio avvelenato").recover_sending() {
+        eprintln!("azioni a tempo interrotte non recuperate: {e}");
+    }
     loop {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

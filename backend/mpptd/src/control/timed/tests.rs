@@ -268,3 +268,109 @@ async fn timed_a_newer_command_is_not_undone_by_the_older_return() {
     assert!(tick(&store, Some(&bus), NOW + 1800).await.is_empty());
     assert!(!blocked(&sim));
 }
+
+#[tokio::test]
+async fn timed_a_restart_between_send_and_arm_keeps_the_return() {
+    let sim: Sim = Arc::default();
+    // Il regolatore esegue ma la risposta non arriva prima che il servizio si fermi.
+    let (a, mut b) = duplex(4096);
+    let s = sim.clone();
+    tokio::spawn(async move {
+        let mut req = [0u8; 8];
+        while b.read_exact(&mut req).await.is_ok() {
+            s.lock().unwrap().respond(&req);
+        }
+    });
+    let mute = spawn(
+        a,
+        BusConfig {
+            gap: Duration::from_millis(1),
+            response_timeout: Duration::from_secs(60),
+            silent_after: 3,
+            ring: 16,
+        },
+    )
+    .0;
+    let store = mem_store();
+    let settings = sim.lock().unwrap().settings();
+    // Durata enorme: la scadenza resta nel futuro anche per il giro con l'orologio vero.
+    let d = 10_000_000_000;
+    let p = plan(
+        &[Ask::Command {
+            key: "block_charge".into(),
+            duration_s: Some(d),
+        }],
+        &Ctx {
+            settings: &settings,
+            limits: &Limits::default(),
+            actor: "a",
+            now: NOW,
+        },
+    )
+    .unwrap();
+    let st = store.clone();
+    let task = tokio::spawn(async move {
+        let run = Runner {
+            bus: &mute,
+            store: &st,
+            poller: None,
+            origin: "api",
+        };
+        let rep = execute(&p, &run, || NOW).await;
+        arm(&st, &p, &rep, NOW)
+    });
+    for _ in 0..200 {
+        if blocked(&sim) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(blocked(&sim));
+    task.abort();
+    let _ = task.await;
+
+    // Riavvio: il giro del servizio riprende gli invii interrotti.
+    let h = tokio::spawn(run(
+        Arc::new(Link::new()),
+        store.clone(),
+        Hub::new(),
+        |_| {},
+    ));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    h.abort();
+    let bus = bus_to(&sim);
+    assert!(tick(&store, Some(&bus), NOW + d).await.is_empty());
+    assert!(!blocked(&sim), "il ritorno non si è perso");
+}
+
+#[tokio::test]
+async fn timed_a_command_not_executed_leaves_no_row() {
+    let sim: Sim = Arc::default();
+    let bus = bus_to(&sim);
+    let store = mem_store();
+    sim.lock().unwrap().inject(ampinvt::sim::Fault::Silence);
+    let settings = sim.lock().unwrap().settings();
+    let p = plan(
+        &[Ask::Command {
+            key: "block_charge".into(),
+            duration_s: Some(60),
+        }],
+        &Ctx {
+            settings: &settings,
+            limits: &Limits::default(),
+            actor: "a",
+            now: NOW,
+        },
+    )
+    .unwrap();
+    let run = Runner {
+        bus: &bus,
+        store: &store,
+        poller: None,
+        origin: "api",
+    };
+    execute(&p, &run, || NOW).await;
+    let st = store.lock().unwrap();
+    st.recover_sending().unwrap();
+    assert!(st.timed_list(10).unwrap().is_empty());
+}

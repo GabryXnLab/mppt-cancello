@@ -77,7 +77,7 @@ pub async fn run_flow(
             Item::Step { index } => {
                 let r = one(plan, *index, stopped, false, env.run, &now).await;
                 // Subito: le attese che seguono non devono spostare (né perdere) il ritorno.
-                timed::arm_step(env.run.store, plan, &plan.steps[*index], &r, now());
+                timed::arm_step(env.run.store, &plan.steps[*index], &r, now());
                 stopped |= r.state != StepState::Applied;
                 steps.push(r);
             }
